@@ -1,0 +1,297 @@
+@file:OptIn(
+    androidx.compose.animation.ExperimentalSharedTransitionApi::class,
+    androidx.compose.material3.ExperimentalMaterial3Api::class,
+    androidx.compose.foundation.layout.ExperimentalLayoutApi::class,
+    androidx.compose.ui.ExperimentalComposeUiApi::class,
+)
+
+package kz.damdi.customer
+
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.shape.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.*
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.*
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.*
+import androidx.compose.ui.res.stringResource as str
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.*
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.*
+import java.time.*
+import java.time.format.TextStyle
+import java.util.Locale
+import kotlinx.coroutines.*
+import kz.damdi.customer.core.*
+
+fun restaurantKey(r: Restaurant) = r.id
+
+typealias Shared = @Composable (String) -> Modifier
+
+@Composable
+fun Availability(r: Restaurant) {
+    val label =
+        when {
+            !r.acceptingOrders -> str(R.string.paused)
+            r.open -> str(R.string.open)
+            r.opensAt != null -> str(R.string.opens, localTime(r.opensAt))
+            else -> str(R.string.closed)
+        }
+    Text(
+        label,
+        color = if (r.open) palette.onSurfaceVariant else palette.error,
+        style = MaterialTheme.typography.labelLarge,
+    )
+}
+
+@Composable
+fun Home(ui: Ui, vm: CustomerModel, open: (Page) -> Unit, shared: Shared) {
+    val state = rememberLazyListState()
+    var q by rememberSaveable { mutableStateOf("") }
+    val list = ui.data.shops
+    val visible =
+        remember(q, list) {
+            list.orEmpty().filter {
+                it.name.contains(q.trim(), true) || it.cuisine.contains(q.trim(), true)
+            }
+        }
+    val pending = ui.pending.firstOrNull { it.orderId !in ui.data.dismissed }
+    val scope = rememberCoroutineScope()
+    if (list == null && ui.error != null) return
+    Loading(list == null) {
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            state,
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            item("search", "filters") {
+                Text(
+                    buildAnnotatedString {
+                        append("Dämdi")
+                        withStyle(SpanStyle(color = Spark)) { append("·") }
+                    },
+                    style = MaterialTheme.typography.headlineLarge,
+                    fontWeight = FontWeight.Black,
+                )
+                Field(R.string.search, q, last = true) { q = it }
+                Row(
+                    Modifier.horizontalScroll(rememberScrollState()).padding(top = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    (listOf("") + list.orEmpty().map { it.cuisine }.distinct()).forEach { c ->
+                        Pill(c.ifBlank { str(R.string.all) }, q == c) {
+                            q = c
+                            scope.launch { state.scrollToItem(0) }
+                        }
+                    }
+                }
+            }
+            if (pending != null)
+                item("rating", "reminder") {
+                    Panel {
+                        Strong(pending.restaurantName)
+                        Action(R.string.rate) { open(Page(Screen.Detail, pending.orderId)) }
+                        TextButton({ vm.dismiss(pending.orderId) }) { Text(str(R.string.later)) }
+                    }
+                }
+            if (visible.isEmpty())
+                item("empty", "empty") {
+                    Hint(str(R.string.nothing))
+                    Action(R.string.all) { q = "" }
+                }
+            items(visible, key = ::restaurantKey, contentType = { "restaurant" }) { r ->
+                Panel(Modifier.animateItem(), { open(Page(Screen.Menu, r.id)) }) {
+                    Picture(r.id, r.imageUrl, r.name, shared(r.id).fillMaxWidth().height(164.dp))
+                    RowLine {
+                        Strong(r.name, Modifier.weight(1f))
+                        Hint(str(R.string.minutes, r.avgPrepMinutes))
+                    }
+                    Hint(r.cuisine)
+                    Availability(r)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun Step(ui: Ui, vm: CustomerModel, r: Restaurant, d: Dish) {
+    val n = ui.basket.rows.find { it.dish.id == d.id }?.count ?: 0
+    var replace by remember { mutableStateOf(false) }
+    val feedback = LocalHapticFeedback.current
+    val add = {
+        feedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        if (ui.basket.restaurant?.id?.let { it != r.id } == true) replace = true
+        else vm.change(r, d, 1)
+    }
+    val enabled = r.open && d.available && n < 50 && !ui.busy && ui.data.attempt == null
+    AnimatedContent(
+        n > 0,
+        transitionSpec = { fadeIn(tween(Motion.quick)) togetherWith fadeOut(tween(Motion.quick)) },
+        label = "step",
+    ) { has ->
+        if (!has)
+            Action(
+                if (d.available) R.string.add else R.string.sold,
+                enabled,
+                quiet = true,
+                onClick = add,
+            )
+        else
+            Row(
+                Modifier.background(palette.primaryContainer, CircleShape),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton({ vm.change(r, d, -1) }, enabled = !ui.busy && ui.data.attempt == null) {
+                    Icon(
+                        Icons.Outlined.Remove,
+                        str(R.string.less),
+                        tint = palette.onPrimaryContainer,
+                    )
+                }
+                Strong(n.toString())
+                IconButton(add, enabled = enabled) { Icon(Icons.Outlined.Add, str(R.string.more)) }
+            }
+    }
+    if (replace) Confirm(R.string.replace, { replace = false }) { vm.change(r, d, 1) }
+}
+
+@Composable
+fun DishInfo(d: Dish) {
+    d.description?.let { Hint(it) }
+    val rating = d.rating
+    Text(
+        if (rating?.average == null) str(R.string.fresh)
+        else str(R.string.stars, rating.average, rating.count)
+    )
+    d.nutrition?.let { n ->
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            listOf(
+                    n.weightGrams to R.string.weight,
+                    n.kcal to R.string.calories,
+                    n.proteinG to R.string.protein,
+                    n.fatG to R.string.fat,
+                    n.carbsG to R.string.carbs,
+                )
+                .forEach { (v, id) -> if (v != null) Hint(str(id, v)) }
+        }
+    }
+}
+
+@Composable
+fun MenuScreen(
+    ui: Ui,
+    vm: CustomerModel,
+    page: Page,
+    open: (Page) -> Unit,
+    back: () -> Unit,
+    shared: Shared,
+) {
+    val m = ui.data.menus[page.id]
+    val r = m?.restaurant ?: ui.data.shops?.find { it.id == page.id } ?: return
+    val state = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    if (page.screen == Screen.Dish) {
+        val d = m?.dishes?.find { it.id == page.dish }
+        Box(
+            Modifier.fillMaxSize().background(Color.Black.copy(.2f)).clickable(onClick = back),
+            contentAlignment = Alignment.BottomCenter,
+        ) {
+            Surface(shape = Tile, modifier = Modifier.clickable(enabled = false) {}) {
+                Stack {
+                    if (d == null) Hint(str(R.string.missing))
+                    else {
+                        Picture(d.id, d.imageUrl, "", shared(d.id).fillMaxWidth().height(240.dp))
+                        Title(d.name)
+                        DishInfo(d)
+                        Strong(money(d.priceMinor))
+                        Step(ui, vm, r, d)
+                    }
+                }
+            }
+        }
+        return
+    }
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        state,
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item(r.id, "header") {
+            Panel {
+                Picture(r.id, r.imageUrl, r.name, shared(r.id).fillMaxWidth().height(192.dp))
+                Title(r.name)
+                Availability(r)
+                r.description?.let { Hint(it) }
+                Hint(r.address)
+                r.phone?.let { Strong(it) }
+                var expanded by rememberSaveable { mutableStateOf(false) }
+                Pill(str(R.string.hours), expanded) { expanded = !expanded }
+                AnimatedVisibility(expanded) {
+                    Column {
+                        if (r.openingHours.isEmpty()) Hint(str(R.string.always))
+                        r.openingHours.forEach { h ->
+                            RowLine {
+                                Strong(
+                                    DayOfWeek.of(h.day)
+                                        .getDisplayName(TextStyle.SHORT, Locale.getDefault())
+                                )
+                                Hint(h.opens + " – " + h.closes)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (m == null) item("loading", "loading") { if (ui.error == null) Loading(true) {} }
+        else {
+            item("categories", "chips") {
+                Row(
+                    Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    m.categories.forEachIndexed { i, c ->
+                        Pill(c.name) {
+                            scope.launch {
+                                state.animateScrollToItem(
+                                    2 + m.categories.take(i).sumOf { 1 + it.items.size }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            m.categories.forEach { c ->
+                item(c.id, "category") { Title(c.name) }
+                items(c.items, key = { it.id }, contentType = { "dish" }) { d ->
+                    Panel(Modifier.animateItem(), { open(Page(Screen.Dish, r.id, d.id)) }) {
+                        RowLine {
+                            Picture(d.id, d.imageUrl, "", shared(d.id).size(104.dp))
+                            Column(Modifier.weight(1f)) {
+                                Strong(d.name)
+                                Strong(money(d.priceMinor))
+                            }
+                        }
+                        DishInfo(d)
+                        Step(ui, vm, r, d)
+                    }
+                }
+            }
+        }
+    }
+}

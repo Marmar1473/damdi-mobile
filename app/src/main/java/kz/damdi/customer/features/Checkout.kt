@@ -1,0 +1,290 @@
+@file:OptIn(
+    androidx.compose.animation.ExperimentalSharedTransitionApi::class,
+    androidx.compose.material3.ExperimentalMaterial3Api::class,
+    androidx.compose.foundation.layout.ExperimentalLayoutApi::class,
+    androidx.compose.ui.ExperimentalComposeUiApi::class,
+)
+
+package kz.damdi.customer
+
+import android.location.LocationManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.shape.*
+import androidx.compose.material.icons.automirrored.outlined.*
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.*
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.*
+import androidx.compose.ui.res.stringResource as str
+import androidx.compose.ui.text.input.*
+import androidx.compose.ui.unit.*
+import androidx.core.content.ContextCompat
+import androidx.core.location.LocationManagerCompat
+import java.time.*
+import kotlinx.coroutines.*
+import kz.damdi.customer.core.*
+
+@Composable
+fun Cart(ui: Ui, vm: CustomerModel, open: (Page) -> Unit, home: () -> Unit) {
+    val b = ui.basket
+    val r = b.restaurant
+    if (r == null) {
+        Stack {
+            Title(str(R.string.empty))
+            Action(R.string.home, onClick = home)
+        }
+        return
+    }
+    val pending = ui.data.attempt
+    LazyColumn(
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item("restaurant", "restaurant") {
+            Title(r.name)
+            Availability(r)
+        }
+        items(b.rows, key = { it.dish.id }, contentType = { "line" }) { row ->
+            Panel(Modifier.animateItem()) {
+                RowLine {
+                    Strong(row.dish.name, Modifier.weight(1f))
+                    Strong(money(row.dish.priceMinor * row.count))
+                }
+                if (!row.dish.available) Hint(str(R.string.sold))
+                Step(ui, vm, r, row.dish)
+            }
+        }
+        item("total", "total") {
+            Strong(money(b.total))
+            if (pending != null) {
+                Hint(str(R.string.uncertain))
+                Action(R.string.retry, !ui.busy) { vm.place(pending.purchase) }
+            } else
+                Action(R.string.checkout, r.open && b.rows.all { it.dish.available }) {
+                    vm.resetQuote()
+                    open(Page(Screen.Checkout))
+                }
+        }
+    }
+}
+
+@Composable
+fun Totals(food: Long, delivery: Long, total: Long) {
+    RowLine {
+        Strong(str(R.string.subtotal), Modifier.weight(1f))
+        Text(money(food))
+    }
+    RowLine {
+        Strong(str(R.string.fee), Modifier.weight(1f))
+        Text(money(delivery))
+    }
+    HorizontalDivider()
+    RowLine {
+        Strong(str(R.string.total), Modifier.weight(1f))
+        Title(money(total))
+    }
+}
+
+@Composable
+fun Checkout(ui: Ui, vm: CustomerModel) {
+    val r = ui.basket.restaurant ?: return
+    val last = ui.data.orders?.firstOrNull { it.address != null }
+    val prior = ui.data.attempt?.purchase
+    val a = prior?.address ?: last?.address
+    var street by rememberSaveable { mutableStateOf(a?.street.orEmpty()) }
+    var building by rememberSaveable { mutableStateOf(a?.building.orEmpty()) }
+    var apartment by rememberSaveable { mutableStateOf(a?.apartment.orEmpty()) }
+    var entrance by rememberSaveable { mutableStateOf(a?.entrance.orEmpty()) }
+    var floor by rememberSaveable { mutableStateOf(a?.floor.orEmpty()) }
+    var intercom by rememberSaveable { mutableStateOf(a?.intercom.orEmpty()) }
+    var phone by rememberSaveable { mutableStateOf(ui.user?.phone.orEmpty()) }
+    var comment by rememberSaveable { mutableStateOf("") }
+    var card by rememberSaveable { mutableStateOf(false) }
+    var lat by rememberSaveable { mutableDoubleStateOf(last?.dropoffLat ?: 51.145) }
+    var lng by rememberSaveable { mutableDoubleStateOf(last?.dropoffLng ?: 71.43) }
+    var touched by rememberSaveable { mutableStateOf(a != null) }
+    var denied by remember { mutableStateOf(false) }
+    val point = Point(lat, lng)
+    val select: (Point) -> Unit = { p ->
+        if (!ui.busy) {
+            lat = p.lat
+            lng = p.lng
+            vm.resetQuote()
+        }
+    }
+    val context = LocalContext.current
+    val permission =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+            result ->
+            if (result.values.none { it }) denied = true
+            else
+                runCatching {
+                        val manager = context.getSystemService(LocationManager::class.java)
+                        val provider =
+                            if (manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER))
+                                LocationManager.NETWORK_PROVIDER
+                            else LocationManager.GPS_PROVIDER
+                        LocationManagerCompat.getCurrentLocation(
+                            manager,
+                            provider,
+                            null as android.os.CancellationSignal?,
+                            ContextCompat.getMainExecutor(context),
+                        ) { l ->
+                            if (l == null) denied = true else select(Point(l.latitude, l.longitude))
+                        }
+                    }
+                    .onFailure { denied = true }
+        }
+    LaunchedEffect(point) {
+        delay(Motion.quick.toLong())
+        vm.reverse(point)
+        if (!touched)
+            vm.state.value.label?.let { label ->
+                val match = Regex("""^(.*?)[,\s]+(\S*\d\S*)$""").matchEntire(label.trim())
+                street = (match?.groupValues?.get(1) ?: label).take(120)
+                building = match?.groupValues?.get(2).orEmpty().take(20)
+            }
+    }
+    LaunchedEffect(last?.id) {
+        if (!touched && last != null && prior == null && lat == 51.145 && lng == 71.43) {
+            last.address?.let { v ->
+                street = v.street
+                building = v.building
+                apartment = v.apartment.orEmpty()
+                entrance = v.entrance.orEmpty()
+                floor = v.floor.orEmpty()
+                intercom = v.intercom.orEmpty()
+                touched = true
+                select(last.drop)
+            }
+        }
+    }
+    val far = remember(point, r.point) { distanceKm(point, r.point) > 15.0 }
+    val haptic = LocalHapticFeedback.current
+    val online = ui.error !in listOf(R.string.offline, R.string.server)
+    val valid =
+        street.isNotBlank() && building.isNotBlank() && phonePattern.matches(phone.trim()) && !far
+    var check by rememberSaveable { mutableStateOf(false) }
+    Stack {
+        if (prior != null && !ui.busy) {
+            Strong(str(R.string.uncertain))
+            Text(money(prior.expectedTotalMinor))
+            Action(R.string.retry, !ui.busy) { vm.place(prior) }
+            return@Stack
+        }
+        Strong(str(R.string.pin))
+        DeliveryMap(r.point, point, select = select)
+        ui.label?.let { Hint(it) }
+        if (denied) Hint(str(R.string.denied))
+        Action(R.string.location, quiet = true) {
+            permission.launch(
+                arrayOf(
+                    android.Manifest.permission.ACCESS_COARSE_LOCATION,
+                    android.Manifest.permission.ACCESS_FINE_LOCATION,
+                )
+            )
+        }
+        if (far) Text(str(R.string.far), color = palette.error)
+        Field(
+            R.string.street,
+            street,
+            error = if (check && street.isBlank()) str(R.string.required) else ui.fields["street"],
+        ) {
+            street = it
+            touched = true
+        }
+        Field(
+            R.string.building,
+            building,
+            20,
+            error =
+                if (check && building.isBlank()) str(R.string.required) else ui.fields["building"],
+        ) {
+            building = it
+            touched = true
+        }
+        Field(R.string.apartment, apartment, 10, error = ui.fields["apartment"]) { apartment = it }
+        Field(R.string.entrance, entrance, 10, error = ui.fields["entrance"]) { entrance = it }
+        Field(R.string.floor_num, floor, 10, error = ui.fields["floor"]) { floor = it }
+        Field(R.string.intercom, intercom, 20, error = ui.fields["intercom"]) { intercom = it }
+        Field(
+            R.string.phone,
+            phone,
+            30,
+            KeyboardType.Phone,
+            if (check && !phonePattern.matches(phone.trim())) str(R.string.phone_hint)
+            else ui.fields["contactPhone"],
+        ) {
+            phone = it
+        }
+        Field(R.string.comment, comment, 500, error = ui.fields["comment"], last = true) {
+            comment = it
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Pill(str(R.string.cash), !card) { card = false }
+            Pill(str(R.string.card), card) { card = true }
+        }
+        if (!online) Hint(str(R.string.network))
+        val q = ui.quote
+        if (q == null)
+            Action(R.string.quote, online && !ui.busy && !far) {
+                check = true
+                if (valid) vm.quote(point)
+            }
+        else
+            Panel {
+                Strong(r.name)
+                Text(
+                    listOf(street, building, apartment, entrance, floor, intercom, phone, comment)
+                        .filter { it.isNotBlank() }
+                        .joinToString(" · ")
+                )
+                Hint(str(R.string.km, q.distanceKm))
+                Totals(q.itemsTotalMinor, q.deliveryFeeMinor, q.totalMinor)
+                Action(R.string.place, online && valid && !ui.busy) {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    vm.place(
+                        Purchase(
+                            r.id,
+                            ui.basket.rows.map { Line(it.dish.id, it.count) },
+                            lat,
+                            lng,
+                            Address(
+                                street.trim(),
+                                building.trim(),
+                                apartment,
+                                entrance,
+                                floor,
+                                intercom,
+                            ),
+                            phone.trim(),
+                            comment,
+                            if (card) "CARD" else "CASH",
+                            q.totalMinor,
+                        )
+                    )
+                }
+            }
+    }
+}
+
+fun distanceKm(a: Point, b: Point): Double {
+    val dLat = Math.toRadians(b.lat - a.lat)
+    val dLng = Math.toRadians(b.lng - a.lng)
+    val h =
+        Math.pow(Math.sin(dLat / 2), 2.0) +
+            Math.cos(Math.toRadians(a.lat)) *
+                Math.cos(Math.toRadians(b.lat)) *
+                Math.pow(Math.sin(dLng / 2), 2.0)
+    return 12742 * Math.asin(Math.sqrt(h.coerceIn(0.0, 1.0)))
+}

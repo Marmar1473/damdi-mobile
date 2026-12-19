@@ -1,0 +1,152 @@
+package kz.damdi.customer
+
+import java.io.IOException
+import java.lang.reflect.Proxy
+import kotlinx.coroutines.*
+import kotlinx.coroutines.test.*
+import kotlinx.serialization.encodeToString
+import kz.damdi.customer.core.*
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.ResponseBody.Companion.toResponseBody
+import org.junit.*
+import org.junit.Assert.*
+import retrofit2.*
+import retrofit2.converter.kotlinx.serialization.asConverterFactory
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class CheckoutTest {
+    @Test
+    fun retrofitAcceptsAllRequestTypes() {
+        Retrofit.Builder()
+            .baseUrl(kz.damdi.customer.BuildConfig.API)
+            .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
+            .validateEagerly(true)
+            .build()
+            .create(Api::class.java)
+    }
+
+    val shop =
+        Restaurant(
+            "r",
+            "R",
+            "C",
+            address = "A",
+            lat = 51.0,
+            lng = 71.0,
+            avgPrepMinutes = 5,
+            active = true,
+            acceptingOrders = true,
+            openNow = true,
+            imageUrl = "temporary",
+        )
+    val dish = Dish("d", "D", priceMinor = 12345, available = true, imageUrl = "temporary")
+    val basket = Basket().change(shop, dish, 1)
+    val menu = Menu(shop, listOf(Category("c", "C", listOf(dish))))
+    val p =
+        Purchase(
+            "r",
+            listOf(Line("d", 1)),
+            51.0,
+            71.0,
+            Address("S", "1"),
+            "12345",
+            "",
+            "CASH",
+            12445,
+        )
+    var stored = Snapshot(shops = listOf(shop), menus = mapOf("r" to menu), basket = basket)
+    val keys = mutableListOf<String>()
+    var conflict = false
+    val api =
+        Proxy.newProxyInstance(Api::class.java.classLoader, arrayOf(Api::class.java)) {
+            _,
+            method,
+            args ->
+            when (method.name) {
+                "menu" -> menu
+                "quote" ->
+                    Quote(12345, if (conflict) 200 else 100, if (conflict) 12545 else 12445, 1.0)
+                "buy" -> {
+                    keys.add(args[0] as String)
+                    assertEquals(stored.attempt?.key, args[0])
+                    if (conflict)
+                        throw HttpException(Response.error<Any>(409, "{}".toResponseBody()))
+                    throw IOException()
+                }
+                else -> error(method.name)
+            }
+        } as Api
+
+    private fun vm() =
+        CustomerModel(
+            object : CustomerStore {
+                override fun api(token: () -> String?) = this@CheckoutTest.api
+
+                override suspend fun load() = stored
+
+                override suspend fun save(data: Snapshot) {
+                    stored = data.sanitized()
+                }
+
+                override fun offline() = false
+            }
+        )
+
+    @Before
+    fun start() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+    }
+
+    @After
+    fun stop() {
+        Dispatchers.resetMain()
+    }
+
+    @Test
+    fun retrySurvivesRecreation() {
+        vm().place(p)
+        vm().place(p)
+        assertEquals(2, keys.size)
+        assertEquals(keys.first(), keys.last())
+        assertEquals(p, stored.attempt?.purchase)
+    }
+
+    @Test
+    fun changedTotalRequiresAnotherConfirmation() {
+        val model = vm()
+        model.quote(shop.point)
+        assertEquals(12445L, model.state.value.quote?.totalMinor)
+        conflict = true
+        model.place(p)
+        assertEquals(12545L, model.state.value.quote?.totalMinor)
+        assertNull(stored.attempt)
+        assertEquals(1, keys.size)
+        conflict = false
+        model.place(p.copy(expectedTotalMinor = 12545))
+        assertNotEquals(keys.first(), keys.last())
+    }
+
+    @Test
+    fun cacheStripsLinksButPreservesItems() {
+        val encoded = json.encodeToString(stored.sanitized())
+        assertFalse(encoded.contains("temporary"))
+        assertEquals(basket.total, json.decodeFromString<Snapshot>(encoded).basket.total)
+    }
+
+    @Test
+    fun limitsAndFreshMenu() {
+        assertEquals(50, basket.change(shop, dish, 99).rows.single().count)
+        assertFalse(
+            basket.reconcile(menu.copy(categories = emptyList())).rows.single().dish.available
+        )
+        assertEquals(basket, basket.change(shop.copy(openNow = false), dish, 1))
+        assertTrue(basket.change(shop, dish, -1).rows.isEmpty())
+    }
+
+    @Test
+    fun stableScrollKeySurvivesRefresh() {
+        val updated = shop.copy(imageUrl = "rotated")
+        assertEquals(restaurantKey(shop), restaurantKey(updated))
+        assertEquals(listOf("r"), stored.sanitized().shops!!.map(::restaurantKey))
+    }
+}
