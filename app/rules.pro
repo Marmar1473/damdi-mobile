@@ -1,0 +1,6 @@
+-keepattributes Signature,InnerClasses,EnclosingMethod,*Annotation*
+-keep interface kz.damdi.courier.core.Api { *; }
+-keep,allowoptimization,allowobfuscation class kz.damdi.courier.core.** { *; }
+-keep class org.maplibre.android.** { *; }
+-keepnames class kz.damdi.courier.Page
+-keepnames class kz.damdi.courier.Screen { *; }
