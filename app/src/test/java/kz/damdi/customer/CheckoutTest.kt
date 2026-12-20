@@ -57,13 +57,21 @@ class CheckoutTest {
     var stored = Snapshot(shops = listOf(shop), menus = mapOf("r" to menu), basket = basket)
     val keys = mutableListOf<String>()
     var conflict = false
+    val languages = mutableListOf<String>()
     val api =
         Proxy.newProxyInstance(Api::class.java.classLoader, arrayOf(Api::class.java)) {
             _,
             method,
             args ->
             when (method.name) {
-                "menu" -> menu
+                "restaurants" -> {
+                    languages.add(args[0] as String)
+                    listOf(shop)
+                }
+                "menu" -> {
+                    languages.add(args[1] as String)
+                    menu
+                }
                 "quote" ->
                     Quote(12345, if (conflict) 200 else 100, if (conflict) 12545 else 12445, 1.0)
                 "buy" -> {
@@ -100,6 +108,29 @@ class CheckoutTest {
     @After
     fun stop() {
         Dispatchers.resetMain()
+    }
+
+    @Test
+    fun localeChangeRefreshesCatalogueAndKeepsBasket() = runTest {
+        val model = vm()
+        model.selectLanguage("kk")
+        assertNull(model.state.value.data.shops)
+        assertTrue(model.state.value.data.menus.isEmpty())
+        assertEquals(basket.total, model.state.value.basket.total)
+        model.refresh(Page(Screen.Home))
+        model.refresh(Page(Screen.Cart))
+        model.selectLanguage("en")
+        model.refresh(Page(Screen.Menu, shop.id))
+        assertEquals(listOf("kk", "kk", "en"), languages)
+        assertEquals("en", model.state.value.data.catalogueLanguage)
+    }
+
+    @Test
+    fun aliasesShareLocalizedCuisineAndCustomNamesSurvive() {
+        assertEquals("Жапон асханасы", cuisineLabel("Japanese", "kk"))
+        assertEquals("Japanese", cuisineLabel("Японская кухня", "en"))
+        assertEquals("Японская кухня", cuisineLabel("Japanese", "ru"))
+        assertEquals("Fusion", cuisineLabel("Fusion", "kk"))
     }
 
     @Test

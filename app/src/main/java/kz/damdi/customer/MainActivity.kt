@@ -74,6 +74,7 @@ class MainActivity : AppCompatActivity() {
             AppCompatDelegate.setApplicationLocales(
                 LocaleListCompat.forLanguageTags(getPreferences(0).getString("locale", "ru")!!)
             )
+        vm.selectLanguage(resources.configuration.locales[0].language)
         enableEdgeToEdge()
         setContent {
             val ui by vm.state.collectAsStateWithLifecycle()

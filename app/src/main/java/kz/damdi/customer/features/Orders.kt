@@ -73,7 +73,7 @@ fun Orders(ui: Ui, open: (Page) -> Unit, home: () -> Unit) {
                     }
                 items(rows, key = { it.id }, contentType = { "order" }) { o ->
                     Panel(Modifier.animateItem(), { open(Page(Screen.Detail, o.id)) }) {
-                        Strong(o.restaurantName)
+                        Strong(if (o.done) o.restaurantName else ui.data.menus[o.restaurantId]?.restaurant?.name ?: o.restaurantName)
                         Hint(localTime(o.createdAt))
                         RowLine {
                             OrderState(o.status)
@@ -104,12 +104,16 @@ fun Details(
         if (ui.error == null) Loading(true) {}
         return
     }
+    val activeMenu by produceState<Menu?>(null, o.restaurantId, o.done, ui.data.catalogueLanguage) {
+        value = if (o.done) null else ui.data.menus[o.restaurantId] ?: vm.activeMenu(o.restaurantId)
+    }
+    val names = remember(activeMenu) { activeMenu?.dishes?.associate { it.id to it.name }.orEmpty() }
     val live = ui.live?.takeIf { it.id == id }
     var confirm by remember { mutableIntStateOf(0) }
     var rating by rememberSaveable { mutableStateOf(startRating) }
     val review = ui.review?.takeIf { it.orderId == id }
     Stack {
-        Title(o.restaurantName)
+        Title(if (o.done) o.restaurantName else activeMenu?.restaurant?.name ?: o.restaurantName)
         AnimatedContent(o.status, label = "progress") { OrderState(it) }
         if (!o.done) {
             live?.roads?.lastOrNull()?.let { last ->
@@ -168,7 +172,7 @@ fun Details(
             Hint(str(status(o.paymentStatus)))
             o.items.forEach { line ->
                 RowLine {
-                    Text(line.name, Modifier.weight(1f))
+                    Text(if (o.done) line.name else names[line.menuItemId] ?: line.name, Modifier.weight(1f))
                     Text("×" + line.quantity)
                     Text(money(line.unitPriceMinor * line.quantity))
                 }

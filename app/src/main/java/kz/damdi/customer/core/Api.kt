@@ -225,9 +225,9 @@ interface Api {
 
     @POST("api/auth/password") suspend fun password(@Body body: Map<String, String>): Session
 
-    @GET("api/restaurants") suspend fun restaurants(): List<Restaurant>
+    @GET("api/restaurants") suspend fun restaurants(@Query("lang") language: String): List<Restaurant>
 
-    @GET("api/restaurants/{id}/menu") suspend fun menu(@Path("id") id: String): Menu
+    @GET("api/restaurants/{id}/menu") suspend fun menu(@Path("id") id: String, @Query("lang") language: String): Menu
 
     @POST("api/orders/quote") suspend fun quote(@Body body: Pricing): Quote
 

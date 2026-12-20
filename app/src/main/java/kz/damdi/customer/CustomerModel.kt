@@ -84,6 +84,16 @@ class CustomerModel @Inject constructor(private val store: CustomerStore) : View
 
     private val api = store.api { state.value.data.session?.token }
     private val mutex = Mutex()
+    private var language = "ru"
+
+    private fun Snapshot.forLanguage() =
+        if (catalogueLanguage == language) this
+        else copy(shops = null, menus = emptyMap(), catalogueLanguage = language)
+
+    fun selectLanguage(code: String) {
+        language = code.takeIf { it in setOf("ru", "kk", "en") } ?: "ru"
+        if (ui.ready) update(ui.data.forLanguage())
+    }
 
     private suspend fun persist() = mutex.withLock { store.save(ui.data) }
 
@@ -102,7 +112,7 @@ class CustomerModel @Inject constructor(private val store: CustomerStore) : View
     init {
         viewModelScope.launch {
             runCatching { store.load() }
-                .onSuccess { ui = Ui(it, ready = true) }
+                .onSuccess { ui = Ui(it.forLanguage(), ready = true) }
                 .onFailure { ui = Ui(ready = true, error = R.string.storage) }
             ui.data.session?.let { current ->
                 request {
@@ -115,7 +125,7 @@ class CustomerModel @Inject constructor(private val store: CustomerStore) : View
 
     private fun session(s: Session) {
         val same = ui.data.owner == null || ui.data.owner == s.user.id
-        val data = if (same) ui.data else Snapshot(theme = ui.data.theme)
+        val data = if (same) ui.data else Snapshot(theme = ui.data.theme, catalogueLanguage = language)
         if (!same) ui = Ui(ready = true, navigationEpoch = ui.navigationEpoch + 1)
         update(data.copy(session = s, owner = s.user.id))
         ui = ui.copy(login = false)
@@ -126,7 +136,7 @@ class CustomerModel @Inject constructor(private val store: CustomerStore) : View
         ui = Ui(ready = true, login = expired, navigationEpoch = ui.navigationEpoch + 1)
         val cleared =
             if (expired) data.copy(session = null, orders = null)
-            else Snapshot(theme = data.theme, shops = data.shops, menus = data.menus)
+            else Snapshot(theme = data.theme, shops = data.shops, menus = data.menus, catalogueLanguage = language)
         ui = ui.copy(data = cleared)
         viewModelScope.launch {
             runCatching { persist() }.onFailure { ui = ui.copy(error = R.string.storage) }
@@ -260,7 +270,9 @@ class CustomerModel @Inject constructor(private val store: CustomerStore) : View
     }
 
     private suspend fun menu(id: String): Menu {
-        val m = api.menu(id)
+        val lang = language
+        val m = api.menu(id, lang)
+        if (lang != language) throw CancellationException("Catalogue language changed")
         val b = if (ui.data.attempt == null) ui.basket.reconcile(m) else ui.basket
         if (b.total != ui.basket.total) ui = ui.copy(quote = null, error = R.string.changed)
         update(ui.data.copy(menus = ui.data.menus + (id to m), basket = b))
@@ -273,8 +285,9 @@ class CustomerModel @Inject constructor(private val store: CustomerStore) : View
         val success = request {
             when (page.screen) {
                 Screen.Home -> {
-                    val shops = api.restaurants().sortedByDescending { it.open }
-                    update(ui.data.copy(shops = shops))
+                    val lang = language
+                    val shops = api.restaurants(lang).sortedByDescending { it.open }
+                    if (lang == language) update(ui.data.copy(shops = shops))
                 }
                 Screen.Menu,
                 Screen.Dish -> menu(page.id)
@@ -316,6 +329,15 @@ class CustomerModel @Inject constructor(private val store: CustomerStore) : View
             clear()
         return success
     }
+
+    suspend fun activeMenu(id: String): Menu? =
+        try {
+            api.menu(id, language)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
 
     private suspend fun detail(id: String) {
         val order = api.order(id)

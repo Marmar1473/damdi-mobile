@@ -67,6 +67,7 @@ data class Snapshot(
     val theme: Int = 0,
     val dismissed: Set<String> = emptySet(),
     val seen: String? = null,
+    val catalogueLanguage: String = "ru",
 ) {
     fun sanitized() =
         copy(

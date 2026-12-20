@@ -50,3 +50,9 @@ The release exercise used a Pixel 7 Pro, Android API 37, a local test signing ke
 - The host kernel recorded out-of-memory process kills while Gradle and temporary SDK setup were running. A separate compiler daemon was stopped, the temporary emulator download removed and builds restricted to one worker with in-process Kotlin compilation. No matching Android crash entry was observed.
 - The final Gradle run completed all 194 tasks successfully with testDebugUnitTest, assembleDebug, assembleDebugAndroidTest, lintDebug, assembleRelease and assembleStaging. Lint reported 0 errors and 16 warnings including version suggestions, API compatibility, navigation keep annotation, backup and the debug-only HTTP configuration. R8 rules retain the navigation enum names.
 - The final unsigned release contains a 6,145-byte baseline.prof and 705-byte baseline.profm. Its Compose compiler report lists 121 skippable and 145 restartable composables out of 148. The three device UI tests preceded the last error-state, icon and formatting refinements. The final test APK was compiled again.
+
+## 2026-12-21 · Catalogue localization
+
+Debug build and Android test APK assembled. All 8 unit tests passed.
+Pixel 7 Pro, local API, guest. Checked menu descriptions, categories and items while switching RU, KK and EN with the menu open. Rechecked the Japanese cuisine filter across language changes on the final APK.
+No instrumentation run or order placed in this pass.

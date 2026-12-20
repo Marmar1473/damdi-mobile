@@ -59,12 +59,18 @@ fun Availability(r: Restaurant) {
 @Composable
 fun Home(ui: Ui, vm: CustomerModel, open: (Page) -> Unit, shared: Shared) {
     val state = rememberLazyListState()
-    var q by rememberSaveable { mutableStateOf("") }
-    val list = ui.data.shops
+    var search by rememberSaveable { mutableStateOf("") }
+    var selectedCuisine by rememberSaveable { mutableStateOf<String?>(null) }
+    val language = ui.data.catalogueLanguage
+    val q = selectedCuisine?.let { cuisineLabel(it, language) } ?: search
+    val list = remember(ui.data.shops, language) {
+        ui.data.shops?.map { it.copy(cuisine = cuisineLabel(it.cuisine, language)) }
+    }
     val visible =
-        remember(q, list) {
+        remember(q, list, selectedCuisine) {
             list.orEmpty().filter {
-                it.name.contains(q.trim(), true) || it.cuisine.contains(q.trim(), true)
+                if (selectedCuisine != null) it.cuisine == q
+                else it.name.contains(q.trim(), true) || it.cuisine.contains(q.trim(), true)
             }
         }
     val pending = ui.pending.firstOrNull { it.orderId !in ui.data.dismissed }
@@ -88,7 +94,7 @@ fun Home(ui: Ui, vm: CustomerModel, open: (Page) -> Unit, shared: Shared) {
                 )
                 TextField(
                     q,
-                    { q = it.take(120) },
+                    { selectedCuisine = null; search = it.take(120) },
                     Modifier.fillMaxWidth().padding(top = 8.dp),
                     placeholder = { Text(str(R.string.search)) },
                     leadingIcon = { Icon(Icons.Outlined.Search, null) },
@@ -106,7 +112,8 @@ fun Home(ui: Ui, vm: CustomerModel, open: (Page) -> Unit, shared: Shared) {
                 ) {
                     (listOf("") + list.orEmpty().map { it.cuisine }.distinct()).forEach { c ->
                         Pill(c.ifBlank { str(R.string.all) }, q == c) {
-                            q = c
+                            search = ""
+                            selectedCuisine = c.ifBlank { null }
                             scope.launch { state.scrollToItem(0) }
                         }
                     }
@@ -137,7 +144,7 @@ fun Home(ui: Ui, vm: CustomerModel, open: (Page) -> Unit, shared: Shared) {
             if (visible.isEmpty())
                 item("empty", "empty") {
                     Hint(str(R.string.nothing))
-                    Action(R.string.all) { q = "" }
+                    Action(R.string.all) { selectedCuisine = null; search = "" }
                 }
             items(visible, key = ::restaurantKey, contentType = { "restaurant" }) { r ->
                 Panel(Modifier.animateItem(), { open(Page(Screen.Menu, r.id)) }) {
@@ -228,7 +235,11 @@ fun MenuScreen(
     shared: Shared,
 ) {
     val m = ui.data.menus[page.id]
-    val r = m?.restaurant ?: ui.data.shops?.find { it.id == page.id } ?: return
+    val r = m?.restaurant ?: ui.data.shops?.find { it.id == page.id }
+    if (r == null) {
+        if (ui.error == null) Loading(true) {}
+        return
+    }
     val state = rememberLazyListState()
     val scope = rememberCoroutineScope()
     if (page.screen == Screen.Dish) {
