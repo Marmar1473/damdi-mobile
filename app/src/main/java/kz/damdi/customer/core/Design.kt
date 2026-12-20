@@ -54,9 +54,9 @@ object Motion {
     val pop = spring<Float>(.72f, 430f)
 }
 
-val Spark = Color(0xFFEE8546)
+private val Spark = Color(0xFFEE8546)
 val Tile = RoundedCornerShape(24.dp)
-val Ink = Color(0xFF14201D)
+private val Ink = Color(0xFF14201D)
 private val day =
     lightColorScheme(
         primary = Color(0xff0c8370),
@@ -65,8 +65,10 @@ private val day =
         onPrimaryContainer = Color(0xff0a6e5e),
         secondary = Ink,
         onSecondary = Color.White,
-        secondaryContainer = Ink,
-        onSecondaryContainer = Color.White,
+        secondaryContainer = Color(0xffddefea),
+        onSecondaryContainer = Color(0xff095f52),
+        tertiary = Spark,
+        surfaceContainerHigh = Color(0xffebece6),
         background = Color(0xfff4f3ee),
         surface = Color.White,
         surfaceContainer = Color(0xfffaf9f6),
@@ -88,8 +90,10 @@ private val night =
         onPrimaryContainer = Color(0xff99e5d2),
         secondary = Color(0xffedf4ee),
         onSecondary = Ink,
-        secondaryContainer = Color(0xffedf4ee),
-        onSecondaryContainer = Ink,
+        secondaryContainer = Color(0xff214a41),
+        onSecondaryContainer = Color(0xffaff1df),
+        tertiary = Spark,
+        surfaceContainerHigh = Color(0xff2a3834),
         background = Color(0xff101614),
         surface = Color(0xff19221f),
         surfaceContainer = Color(0xff202c28),
@@ -203,7 +207,7 @@ fun Pill(label: String, selected: Boolean = false, click: () -> Unit) {
     val source = remember { MutableInteractionSource() }
     val fill by
         animateColorAsState(
-            if (selected) palette.secondary else palette.surface,
+            if (selected) palette.secondaryContainer else palette.surface,
             tween(Motion.quick),
             label = "pill",
         )
@@ -213,11 +217,13 @@ fun Pill(label: String, selected: Boolean = false, click: () -> Unit) {
         { Text(label) },
         Modifier.heightIn(min = 48.dp).press(source),
         shape = CircleShape,
+        border = BorderStroke(1.dp, if (selected) palette.primary else palette.outlineVariant),
         colors =
             FilterChipDefaults.filterChipColors(
                 containerColor = fill,
                 selectedContainerColor = fill,
-                selectedLabelColor = palette.onSecondary,
+                selectedLabelColor = palette.onSecondaryContainer,
+                selectedLeadingIconColor = palette.onSecondaryContainer,
             ),
         interactionSource = source,
     )
@@ -235,6 +241,7 @@ fun Panel(
             .fillMaxWidth()
             .press(source)
             .clip(Tile)
+            .border(1.dp, palette.outlineVariant, Tile)
             .background(palette.surface)
             .then(
                 if (click == null) Modifier
@@ -395,4 +402,75 @@ fun Loading(show: Boolean, content: @Composable () -> Unit) {
             }
         else content()
     }
+}
+
+@Composable
+fun Section(text: String) =
+    Text(text, style = MaterialTheme.typography.titleSmall, color = palette.onSurfaceVariant)
+
+@Composable
+fun flatFieldColors(fill: Color) =
+    TextFieldDefaults.colors(
+        focusedContainerColor = fill,
+        unfocusedContainerColor = fill,
+        focusedIndicatorColor = Color.Transparent,
+        unfocusedIndicatorColor = Color.Transparent,
+    )
+
+@Composable
+fun Choices(labels: List<String>, active: Int, choose: (Int) -> Unit) {
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        labels.forEachIndexed { i, label ->
+            val source = remember { MutableInteractionSource() }
+            val fill by
+                animateColorAsState(
+                    if (active == i) palette.secondaryContainer else palette.surface,
+                    tween(Motion.quick),
+                    label = "pill",
+                )
+            SegmentedButton(
+                active == i,
+                { choose(i) },
+                SegmentedButtonDefaults.itemShape(i, labels.size),
+                modifier = Modifier.press(source),
+                interactionSource = source,
+                icon = {},
+                colors =
+                    SegmentedButtonDefaults.colors(
+                        activeContainerColor = fill,
+                        inactiveContainerColor = fill,
+                        activeContentColor = palette.onSecondaryContainer,
+                        inactiveContentColor = palette.onSurfaceVariant,
+                        activeBorderColor = palette.primary,
+                        inactiveBorderColor = palette.outlineVariant,
+                    ),
+            ) {
+                Text(label, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            }
+        }
+    }
+}
+
+@Composable
+fun Suggestion(label: String, active: Boolean = false, enabled: Boolean = true, click: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    val fill by
+        animateColorAsState(
+            if (active) palette.secondaryContainer else palette.surface,
+            tween(Motion.quick),
+            label = "pill",
+        )
+    AssistChip(
+        click,
+        { Text(label) },
+        Modifier.press(source),
+        enabled = enabled,
+        interactionSource = source,
+        colors =
+            AssistChipDefaults.assistChipColors(
+                containerColor = fill,
+                labelColor = if (active) palette.onSecondaryContainer else palette.onSurface,
+            ),
+        border = BorderStroke(1.dp, if (active) palette.primary else palette.outlineVariant),
+    )
 }

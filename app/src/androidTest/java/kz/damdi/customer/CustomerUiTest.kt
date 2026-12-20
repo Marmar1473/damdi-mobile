@@ -1,8 +1,12 @@
 package kz.damdi.customer
 
+import androidx.activity.ComponentActivity
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
 import java.lang.reflect.Proxy
 import kz.damdi.customer.core.*
@@ -10,7 +14,7 @@ import org.junit.*
 import org.junit.Assert.*
 
 class CustomerUiTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val shop =
         Restaurant(
             "r",
@@ -106,5 +110,82 @@ class CustomerUiTest {
         compose.onNodeWithText("Kitchen 15").assertIsDisplayed()
         restore.emulateSavedInstanceStateRestore()
         compose.onNodeWithText("Kitchen 15").assertIsDisplayed()
+    }
+
+    @Test fun lightCustomerScreens() = customerScreens(false)
+
+    @Test fun darkCustomerScreens() = customerScreens(true)
+
+    private fun customerScreens(dark: Boolean) {
+        val now = "2026-12-19T10:00:00Z"
+        val user = User("user", "test@example.invalid", "CUSTOMER", "Alex")
+        val order =
+            Order(
+                "order",
+                "r",
+                "Test kitchen",
+                51.1,
+                71.4,
+                51.1,
+                71.4,
+                "Street",
+                status = "DELIVERED",
+                itemsTotalMinor = 12300,
+                deliveryFeeMinor = 500,
+                totalMinor = 12800,
+                paymentMethod = "CASH",
+                paymentStatus = "PAID",
+                prepMinutes = 15,
+                createdAt = now,
+                items = emptyList(),
+            )
+        val data =
+            Snapshot(
+                session = Session("test", user),
+                shops = shops,
+                orders = listOf(order, order.copy(id = "cancel", status = "CANCELLED")),
+            )
+        val ui =
+            Ui(
+                data = data,
+                ready = true,
+                pending = listOf(Ratings("order", "Test kitchen", true, now, emptyList())),
+                chat =
+                    Chat(
+                        messages =
+                            listOf(
+                                Message("1", "CUSTOMER", "Hello", now),
+                                Message("2", "BOT", "How can I help?", now),
+                            )
+                    ),
+            )
+        val vm = model()
+        compose.setContent { Theme(dark) { Surface(color = palette.background) { Tabs(ui, vm) } } }
+        fun snapshot(name: String) {
+            val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
+            val dir = compose.activity.cacheDir
+            java.io.File(dir, "customer-$dark-$name.png").outputStream().use {
+                bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+            }
+        }
+        compose.onNodeWithText(label(R.string.later)).assertIsDisplayed()
+        snapshot("home")
+        compose.onNodeWithText(label(R.string.orders)).performClick()
+        compose.onNodeWithText(label(R.string.rate)).assertHasClickAction()
+        compose.onNodeWithText(label(R.string.cancelled)).assertIsDisplayed()
+        snapshot("orders")
+        compose.onNodeWithText(label(R.string.profile)).performClick()
+        compose.onNodeWithText(label(R.string.light)).assertExists()
+        snapshot("profile")
+        compose.onNodeWithText(label(R.string.support)).performClick()
+        compose.onNodeWithText(label(R.string.bot)).assertDoesNotExist()
+        compose.onNodeWithText(label(R.string.me)).assertDoesNotExist()
+        compose.onNodeWithText("Hello").assertIsDisplayed()
+        compose.onNodeWithContentDescription(label(R.string.send)).assertIsNotEnabled()
+        snapshot("chat")
+        compose.onNodeWithText(label(R.string.ask)).performTouchInput { swipeLeft() }
+        compose.onNode(hasSetTextAction()).performTextInput("Hi")
+        compose.onNodeWithContentDescription(label(R.string.send)).assertIsEnabled()
+        snapshot("compose")
     }
 }

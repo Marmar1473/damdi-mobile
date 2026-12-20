@@ -21,7 +21,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.res.stringResource as str
@@ -82,12 +81,25 @@ fun Home(ui: Ui, vm: CustomerModel, open: (Page) -> Unit, shared: Shared) {
                 Text(
                     buildAnnotatedString {
                         append("Dämdi")
-                        withStyle(SpanStyle(color = Spark)) { append("·") }
+                        withStyle(SpanStyle(color = palette.tertiary)) { append("·") }
                     },
                     style = MaterialTheme.typography.headlineLarge,
                     fontWeight = FontWeight.Black,
                 )
-                Field(R.string.search, q, last = true) { q = it }
+                TextField(
+                    q,
+                    { q = it.take(120) },
+                    Modifier.fillMaxWidth().padding(top = 8.dp),
+                    placeholder = { Text(str(R.string.search)) },
+                    leadingIcon = { Icon(Icons.Outlined.Search, null) },
+                    singleLine = true,
+                    shape = CircleShape,
+                    keyboardOptions =
+                        androidx.compose.foundation.text.KeyboardOptions(
+                            imeAction = ImeAction.Search
+                        ),
+                    colors = flatFieldColors(palette.surfaceContainerHigh),
+                )
                 Row(
                     Modifier.horizontalScroll(rememberScrollState()).padding(top = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -104,8 +116,22 @@ fun Home(ui: Ui, vm: CustomerModel, open: (Page) -> Unit, shared: Shared) {
                 item("rating", "reminder") {
                     Panel {
                         Strong(pending.restaurantName)
-                        Action(R.string.rate) { open(Page(Screen.Detail, pending.orderId)) }
-                        TextButton({ vm.dismiss(pending.orderId) }) { Text(str(R.string.later)) }
+                        RowLine {
+                            val source = remember {
+                                androidx.compose.foundation.interaction.MutableInteractionSource()
+                            }
+                            FilledTonalButton(
+                                { open(Page(Screen.Detail, pending.orderId, rate = true)) },
+                                Modifier.press(source),
+                                interactionSource = source,
+                            ) {
+                                Text(str(R.string.rate))
+                            }
+                            Spacer(Modifier.weight(1f))
+                            TextButton({ vm.dismiss(pending.orderId) }) {
+                                Text(str(R.string.later))
+                            }
+                        }
                     }
                 }
             if (visible.isEmpty())
@@ -208,7 +234,7 @@ fun MenuScreen(
     if (page.screen == Screen.Dish) {
         val d = m?.dishes?.find { it.id == page.dish }
         Box(
-            Modifier.fillMaxSize().background(Color.Black.copy(.2f)).clickable(onClick = back),
+            Modifier.fillMaxSize().background(palette.scrim.copy(.2f)).clickable(onClick = back),
             contentAlignment = Alignment.BottomCenter,
         ) {
             Surface(shape = Tile, modifier = Modifier.clickable(enabled = false) {}) {
@@ -241,7 +267,7 @@ fun MenuScreen(
                 Hint(r.address)
                 r.phone?.let { Strong(it) }
                 var expanded by rememberSaveable { mutableStateOf(false) }
-                Pill(str(R.string.hours), expanded) { expanded = !expanded }
+                Suggestion(str(R.string.hours), expanded) { expanded = !expanded }
                 AnimatedVisibility(expanded) {
                     Column {
                         if (r.openingHours.isEmpty()) Hint(str(R.string.always))
@@ -266,7 +292,7 @@ fun MenuScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     m.categories.forEachIndexed { i, c ->
-                        Pill(c.name) {
+                        Suggestion(c.name) {
                             scope.launch {
                                 state.animateScrollToItem(
                                     2 + m.categories.take(i).sumOf { 1 + it.items.size }

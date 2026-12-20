@@ -89,7 +89,23 @@ class MainActivity : AppCompatActivity() {
             }
             Theme(dark) {
                 Surface(Modifier.fillMaxSize(), color = palette.background) {
-                    Column(Modifier.safeDrawingPadding().imePadding()) {
+                    Column(
+                        Modifier.windowInsetsPadding(
+                                WindowInsets.safeDrawing.only(
+                                    WindowInsetsSides.Horizontal + WindowInsetsSides.Top
+                                )
+                            )
+                            .imePadding()
+                            .then(
+                                if (
+                                    ui.login ||
+                                        ui.user?.mustChangePassword == true ||
+                                        (ui.user != null && ui.user?.role != "CUSTOMER")
+                                )
+                                    Modifier.navigationBarsPadding()
+                                else Modifier
+                            )
+                    ) {
                         val u = ui.user
                         if (!ui.ready) Loading(true) {}
                         else if (u != null && u.role != "CUSTOMER")
@@ -161,7 +177,10 @@ fun Tabs(ui: Ui, vm: CustomerModel) {
                 open(Page(Screen.Detail, id))
             }
         }
-        Column(Modifier.fillMaxSize()) {
+        val showBar = current.screen !in listOf(Screen.Checkout, Screen.Dish, Screen.Support)
+        Column(
+            Modifier.fillMaxSize().then(if (showBar) Modifier else Modifier.navigationBarsPadding())
+        ) {
             if (current.screen !in roots) {
                 RowLine {
                     IconButton(back) {
@@ -307,7 +326,7 @@ fun Tabs(ui: Ui, vm: CustomerModel) {
                                         }
                                     Screen.Checkout -> Checkout(ui, vm)
                                     Screen.Orders -> Orders(ui, open) { tab = 0 }
-                                    Screen.Detail -> Details(ui, vm, page.id, open)
+                                    Screen.Detail -> Details(ui, vm, page.id, open, page.rate)
                                     Screen.Profile -> Profile(ui, vm, open)
                                     Screen.Support -> Support(ui, vm)
                                     else -> Auth(ui, vm, screen, back)
@@ -349,10 +368,11 @@ fun Tabs(ui: Ui, vm: CustomerModel) {
                     )
                 }
             }
-            if (current.screen !in listOf(Screen.Checkout, Screen.Dish, Screen.Support)) {
+            if (showBar) {
                 NavigationBar(
-                    containerColor = palette.surface.copy(alpha = .96f),
-                    windowInsets = WindowInsets(0),
+                    containerColor = palette.surfaceContainer,
+                    tonalElevation = 0.dp,
+                    windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom),
                 ) {
                     roots.forEachIndexed { i, _ ->
                         NavigationBarItem(
@@ -374,6 +394,14 @@ fun Tabs(ui: Ui, vm: CustomerModel) {
                                 )
                             },
                             label = { Text(str(labels[i])) },
+                            colors =
+                                NavigationBarItemDefaults.colors(
+                                    indicatorColor = palette.secondaryContainer,
+                                    selectedIconColor = palette.onSecondaryContainer,
+                                    selectedTextColor = palette.onSecondaryContainer,
+                                    unselectedIconColor = palette.onSurfaceVariant,
+                                    unselectedTextColor = palette.onSurfaceVariant,
+                                ),
                         )
                     }
                 }

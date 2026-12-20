@@ -26,7 +26,13 @@ enum class Screen {
     Login,
 }
 
-@Serializable data class Page(val screen: Screen, val id: String = "", val dish: String = "")
+@Serializable
+data class Page(
+    val screen: Screen,
+    val id: String = "",
+    val dish: String = "",
+    val rate: Boolean = false,
+)
 
 data class Live(
     val id: String,

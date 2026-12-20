@@ -230,9 +230,8 @@ fun Checkout(ui: Ui, vm: CustomerModel) {
         Field(R.string.comment, comment, 500, error = ui.fields["comment"], last = true) {
             comment = it
         }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Pill(str(R.string.cash), !card) { card = false }
-            Pill(str(R.string.card), card) { card = true }
+        Choices(listOf(str(R.string.cash), str(R.string.card)), if (card) 1 else 0) {
+            card = it == 1
         }
         if (!online) Hint(str(R.string.network))
         val q = ui.quote

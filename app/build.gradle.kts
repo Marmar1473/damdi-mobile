@@ -47,9 +47,10 @@ android {
             val dev=name=="debug"
             val prefix="DAMDI_"+name.uppercase()+"_"
             val api=config(prefix+"API",if(dev)"http://10.0.2.2:8080" else "https://gateway.invalid")
-            val tiles=config(prefix+"TILES",if(dev)"https://tile.openstreetmap.org/{z}/{x}/{y}.png" else "https://tiles.invalid/{z}/{x}/{y}.png")
-            require(dev || (api.startsWith("https://") && tiles.startsWith("https://") && !tiles.contains("openstreetmap.org",true)))
-            mapOf("API" to api.trimEnd('/')+"/", "TILES" to tiles, "CREDIT" to config(prefix+"CREDIT","© OpenStreetMap contributors")).forEach { (k,v) ->
+            val dark=config(prefix+"DARK","https://tiles.openfreemap.org/styles/dark")
+            val light=config(prefix+"LIGHT","https://tiles.openfreemap.org/styles/positron")
+            require(dev || listOf(api,dark,light).all { it.startsWith("https://") })
+            mapOf("API" to api.trimEnd('/')+"/","DARK" to dark,"LIGHT" to light,"CREDIT" to config(prefix+"CREDIT","OpenFreeMap © OpenMapTiles · Data from OpenStreetMap")).forEach { (k,v) ->
                 buildConfigField("String",k,"\"$v\"")
             }
         }

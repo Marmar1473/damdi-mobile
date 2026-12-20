@@ -69,17 +69,21 @@ fun Orders(ui: Ui, open: (Page) -> Unit, home: () -> Unit) {
                 val rows = list.orEmpty().filter { it.done == done }
                 if (rows.isNotEmpty())
                     item("header$done", "header") {
-                        Strong(str(if (done) R.string.history else R.string.active))
+                        Section(str(if (done) R.string.history else R.string.active))
                     }
                 items(rows, key = { it.id }, contentType = { "order" }) { o ->
                     Panel(Modifier.animateItem(), { open(Page(Screen.Detail, o.id)) }) {
                         Strong(o.restaurantName)
                         Hint(localTime(o.createdAt))
                         RowLine {
-                            Strong(str(status(o.status)), Modifier.weight(1f))
+                            OrderState(o.status)
+                            Spacer(Modifier.weight(1f))
                             Strong(money(o.totalMinor))
                         }
-                        if (ui.pending.any { it.orderId == o.id }) Hint(str(R.string.rate))
+                        if (ui.pending.any { it.orderId == o.id })
+                            TextButton({ open(Page(Screen.Detail, o.id, rate = true)) }) {
+                                Text(str(R.string.rate))
+                            }
                     }
                 }
             }
@@ -88,7 +92,13 @@ fun Orders(ui: Ui, open: (Page) -> Unit, home: () -> Unit) {
 }
 
 @Composable
-fun Details(ui: Ui, vm: CustomerModel, id: String, open: (Page) -> Unit) {
+fun Details(
+    ui: Ui,
+    vm: CustomerModel,
+    id: String,
+    open: (Page) -> Unit,
+    startRating: Boolean = false,
+) {
     val o = ui.data.orders?.find { it.id == id }
     if (o == null) {
         if (ui.error == null) Loading(true) {}
@@ -96,11 +106,11 @@ fun Details(ui: Ui, vm: CustomerModel, id: String, open: (Page) -> Unit) {
     }
     val live = ui.live?.takeIf { it.id == id }
     var confirm by remember { mutableIntStateOf(0) }
-    var rating by rememberSaveable { mutableStateOf(false) }
+    var rating by rememberSaveable { mutableStateOf(startRating) }
     val review = ui.review?.takeIf { it.orderId == id }
     Stack {
         Title(o.restaurantName)
-        AnimatedContent(o.status, label = "progress") { Strong(str(status(it))) }
+        AnimatedContent(o.status, label = "progress") { OrderState(it) }
         if (!o.done) {
             live?.roads?.lastOrNull()?.let { last ->
                 val prep =
@@ -199,7 +209,8 @@ fun Details(ui: Ui, vm: CustomerModel, id: String, open: (Page) -> Unit) {
                                     if (selected) Icons.Outlined.Star
                                     else Icons.Outlined.StarBorder,
                                     str(R.string.star, n),
-                                    tint = if (selected) Spark else palette.onSurfaceVariant,
+                                    tint =
+                                        if (selected) palette.tertiary else palette.onSurfaceVariant,
                                 )
                             }
                         }
@@ -212,4 +223,24 @@ fun Details(ui: Ui, vm: CustomerModel, id: String, open: (Page) -> Unit) {
                     }
             }
         }
+}
+
+@Composable
+private fun OrderState(value: String) {
+    if (value != "CANCELLED" && value != "DELIVERED") {
+        Strong(str(status(value)))
+        return
+    }
+    val cancelled = value == "CANCELLED"
+    Surface(
+        shape = CircleShape,
+        color = if (cancelled) palette.errorContainer else palette.secondaryContainer,
+        contentColor = if (cancelled) palette.onErrorContainer else palette.onSecondaryContainer,
+    ) {
+        Text(
+            str(status(value)),
+            Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            style = MaterialTheme.typography.labelLarge,
+        )
+    }
 }
