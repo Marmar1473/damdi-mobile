@@ -144,7 +144,15 @@ fun Profile(ui: Ui, vm: Dispatch, open: (Page) -> Unit) {
             ui.data.theme,
             vm::theme,
         )
-        Hint(ui.me?.vehicle.orEmpty())
+        ui.me?.vehicle?.let { vehicle ->
+            Hint(when (vehicle.uppercase()) {
+                "BICYCLE", "BIKE" -> str(R.string.vehicle_bicycle)
+                "SCOOTER" -> str(R.string.vehicle_scooter)
+                "CAR" -> str(R.string.vehicle_car)
+                "FOOT" -> str(R.string.vehicle_foot)
+                else -> vehicle
+            })
+        }
         RowLine { Text(str(R.string.night),Modifier.weight(1f)); Switch(ui.data.night,{vm.settings(ui.data.copy(night=it))}) }
         RowLine { Text(str(R.string.sound),Modifier.weight(1f)); Switch(ui.data.sound,{vm.settings(ui.data.copy(sound=it))}) }
         Hint(str(R.string.battery))

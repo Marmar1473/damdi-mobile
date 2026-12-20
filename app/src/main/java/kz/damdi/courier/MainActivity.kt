@@ -89,10 +89,11 @@ class MainActivity : AppCompatActivity() {
             LaunchedEffect(dark) {
                 val style = if (dark) SystemBarStyle.dark(0) else SystemBarStyle.light(0, 0)
                 enableEdgeToEdge(style, style)
+                if(android.os.Build.VERSION.SDK_INT>=29)window.isNavigationBarContrastEnforced=false
             }
             Theme(dark) {
                 Surface(Modifier.fillMaxSize()){
-                    Box(Modifier.safeDrawingPadding()){
+                    Box(Modifier.fillMaxSize()){
                         if(ui.ready) Shell(ui,vm,dark)
                     }
                 }
@@ -156,8 +157,8 @@ fun Shell(ui:Ui,vm:Dispatch,dark:Boolean){
         }
         else activity.stopService(intent)
     }
-    Column(Modifier.fillMaxSize().then(if(ui.offer!=null)Modifier.blur(24.dp).clearAndSetSemantics{} else Modifier)){
-        if(ui.offer==null)Notice(ui,vm)
+    Column(Modifier.fillMaxSize().then(if(ui.allowed)Modifier else Modifier.safeDrawingPadding()).then(if(ui.offer!=null)Modifier.blur(24.dp).clearAndSetSemantics{} else Modifier)){
+        if(!ui.allowed && ui.offer==null)Notice(ui,vm)
         when {
             ui.user==null->Auth(ui,vm,Screen.Login){}
             ui.user?.role!="COURIER"->Stack{Title(str(R.string.only));Action(R.string.logout){vm.logout()}}
@@ -167,31 +168,43 @@ fun Shell(ui:Ui,vm:Dispatch,dark:Boolean){
                 var password by rememberSaveable{mutableStateOf(false)}
                 var rationale by remember{mutableStateOf(false)}
                 val holder=rememberSaveableStateHolder()
-                val order=ui.active.find{it.id==ui.detail}
-                BackHandler(password || order!=null || tab!=0){
-                    when {password->password=false;order!=null->vm.open(null);else->tab=0}
+                var selected by rememberSaveable{mutableStateOf<String?>(null)}
+                LaunchedEffect(ui.detail){
+                    ui.detail?.let{
+                        selected=it
+                        password=false
+                        tab=0
+                        vm.open(null)
+                    }
                 }
-                Box(Modifier.weight(1f)){
-                    when {
-                        order!=null->key(order.id){PageEntrance{Delivery(order,ui,vm)}}
-                        password->PageEntrance{Auth(ui,vm,Screen.Password){password=false}}
-                        else->holder.SaveableStateProvider(tab){
-                            when(tab){
-                                0->Home(ui,vm,dark,granted){
-                                    if(!granted || !ui.online)rationale=true
-                                    else if(ui.active.isEmpty())vm.availability(false)
-                                }
-                                1->Deliveries(ui,vm)
-                                else->Profile(ui,vm){password=true}
-                            }
+                BackHandler(password || tab!=0){
+                    when {password->password=false;else->tab=0}
+                }
+                val navigation: @Composable ()->Unit = {
+                    NavigationBar(containerColor=palette.surfaceContainer,tonalElevation=0.dp){
+                        listOf(R.string.map,R.string.jobs,R.string.stats,R.string.profile).forEachIndexed{i,id->
+                            NavigationBarItem(tab==i,{tab=i},icon={
+                                Icon(listOf(Icons.Outlined.Map,Icons.Outlined.LocalShipping,Icons.Outlined.BarChart,Icons.Outlined.Person)[i],null)
+                            },label={Text(str(id))})
                         }
                     }
                 }
-                if(order==null && !password) NavigationBar{
-                    listOf(R.string.map,R.string.jobs,R.string.profile).forEachIndexed{i,id->
-                        NavigationBarItem(tab==i,{tab=i},icon={
-                            Icon(listOf(Icons.Outlined.Map,Icons.Outlined.LocalShipping,Icons.Outlined.Person)[i],null)
-                        },label={Text(str(id))})
+                holder.SaveableStateProvider(tab){
+                    if(tab==0)Home(ui,vm,dark,granted,selected,navigation){
+                        if(!granted || !ui.online)rationale=true
+                        else if(ui.active.isEmpty())vm.availability(false)
+                    } else Column(Modifier.fillMaxSize()){
+                        Column(Modifier.weight(1f).windowInsetsPadding(WindowInsets.safeDrawing.only(
+                            WindowInsetsSides.Horizontal+WindowInsetsSides.Top)).imePadding()){
+                            Notice(ui,vm)
+                            when {
+                                password->PageEntrance{Auth(ui,vm,Screen.Password){password=false}}
+                                tab==1->Deliveries(ui,vm)
+                                tab==2->PageEntrance { Statistics(vm) }
+                                else->Profile(ui,vm){password=true}
+                            }
+                        }
+                        if(!password)navigation()
                     }
                 }
                 if(rationale && ui.offer==null)Confirm(R.string.rationale,{rationale=false}){
@@ -230,7 +243,7 @@ fun Shell(ui:Ui,vm:Dispatch,dark:Boolean){
             }
         }
         Surface(Modifier.fillMaxSize(),color=palette.surface.copy(alpha=if(android.os.Build.VERSION.SDK_INT>=31).91f else 1f)){
-            AnimatedVisibility(shown,enter=fadeIn()+scaleIn(Motion.pop,.85f),exit=fadeOut(tween(Motion.quick))){
+            AnimatedVisibility(shown,modifier=Modifier.safeDrawingPadding(),enter=fadeIn()+scaleIn(Motion.pop,.85f),exit=fadeOut(tween(Motion.quick))){
                 Stack{
                     Notice(ui,vm)
                     Title(str(R.string.incoming))
@@ -260,6 +273,15 @@ private fun PageEntrance(content:@Composable ()->Unit){
 
 @Composable
 fun Deliveries(ui:Ui,vm:Dispatch){
+    val language = LocalConfiguration.current.locales[0].language
+    val hasOrders = ui.active.isNotEmpty() || ui.available.isNotEmpty()
+    val names by produceState<Map<String,RestaurantContact>>(emptyMap(), language, hasOrders) {
+        value = if (hasOrders) vm.restaurants(language) else emptyMap()
+    }
+    fun summaryOrder(order: Order): Order {
+        val name = names[order.restaurantId]?.name?.takeIf { it.isNotBlank() } ?: return order
+        return order.copy(restaurantName = name)
+    }
     var refreshing by remember{mutableStateOf(false)}
     val scope=rememberCoroutineScope()
     PullToRefreshBox(refreshing,{scope.launch{refreshing=true;vm.refresh();refreshing=false}}){
@@ -267,11 +289,11 @@ fun Deliveries(ui:Ui,vm:Dispatch){
             LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
                 item{Title(str(R.string.active))}
                 if(ui.active.isEmpty())item{Hint(str(R.string.none))}
-                items(ui.active,key={it.id}){o->Panel(click={vm.open(o.id)}){Summary(o)}}
+                items(ui.active,key={it.id}){o->Panel(click={vm.open(o.id)}){Summary(summaryOrder(o))}}
                 if(ui.online){
                     item{Section(str(R.string.available))}
                     items(ui.available,key={"open"+it.id}){o->Panel{
-                        Summary(o)
+                        Summary(summaryOrder(o))
                         Text("→ "+o.dropoffAddress)
                         Action(R.string.take,!ui.busy){vm.claim(o.id)}
                     }}

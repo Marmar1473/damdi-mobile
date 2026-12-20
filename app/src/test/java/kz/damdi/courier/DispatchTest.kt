@@ -18,6 +18,13 @@ class DispatchTest {
     private var online=true
     private val fake=Proxy.newProxyInstance(Api::class.java.classLoader,arrayOf(Api::class.java)){_,method,args->
         when(method.name){
+            "stats" -> {
+                val days = args[0] as Int
+                val rows = (0 until days).map {
+                    StatsDay(java.time.LocalDate.of(2026,12,21).minusDays(it.toLong()).toString(),1,50000)
+                }.reversed()
+                CourierStats(rows.first().day, rows.last().day, days.toLong(), days * 50000L, 50000, rows)
+            }
             "profile"->Courier(online,"BIKE",true)
             "available","orders"->emptyList<Order>()
             "offers"->{background=args[0] as Boolean;listOf(offer)}
@@ -43,6 +50,38 @@ class DispatchTest {
         assertTrue(vm.poll())
         return vm
     }
+    @Test fun statsDoNotChangeOffersOrAvailability() = runTest {
+        val vm = open()
+        val before = vm.state.value
+        for (days in listOf(7,30,90)) {
+            val result = requireNotNull(vm.earnings(days))
+            assertEquals(days, result.daily.size)
+            assertEquals(days * 50000L, result.earningsMinor)
+        }
+        assertNull(vm.earnings(0))
+        assertEquals(before, vm.state.value)
+        vm.logout()
+        assertNull(vm.earnings(7))
+    }
+
+    @Test fun translatedLabelsKeepOrderSnapshotAndMissingItems() {
+        val order = Order("o", "r", "Old", "A", 1.0, 2.0, 3.0, 4.0, "B",
+            status="READY", itemsTotalMinor=300, deliveryFeeMinor=50, totalMinor=350,
+            paymentMethod="CASH", paymentStatus="PAY_ON_DELIVERY", prepMinutes=5, createdAt="now",
+            items=listOf(Item("one","Rice",100,2), Item("two","Water",100,1)))
+        val menu = DeliveryMenu(RestaurantContact(name="Асхана",id="r"),
+            listOf(MenuSection(listOf(MenuName("one","Күріш")))))
+        val shown = order.localized(menu)
+        assertEquals("Асхана", shown.restaurantName)
+        assertEquals(listOf("Күріш","Water"), shown.items.map { it.name })
+        assertEquals(order.totalMinor, shown.totalMinor)
+        assertEquals("Rice", order.items.first().name)
+        assertEquals(order, order.localized(null))
+        assertEquals(order, order.localized(menu.copy(restaurant=RestaurantContact(id="other"))))
+        val past = order.copy(status="DELIVERED")
+        assertEquals(past, past.localized(menu))
+    }
+
     @Test fun timerAndBackground()=runTest{
         val vm=open()
         assertTrue(background)
@@ -104,6 +143,22 @@ class DispatchTest {
         for(role in listOf("ADMIN","CUSTOMER","OWNER","RESTAURANT_STAFF")){
             assertFalse(Ui(data=Snapshot(Session("token",User("id","mail",role,"Name")))).allowed)
         }
+    }
+    @Test fun restoresOnlySameAssignment(){
+        assertEquals(Stop.EXPANDED,sheetStart("1","1",Stop.EXPANDED))
+        assertEquals(Stop.COLLAPSED,sheetStart("1","2",Stop.EXPANDED))
+        assertEquals(Stop.COLLAPSED,sheetStart("1",null,Stop.EXPANDED))
+    }
+    @Test fun slideMustReachThreshold(){
+        assertFalse(confirmed(.89f,true))
+        assertFalse(confirmed(1f,false))
+        assertTrue(confirmed(.91f,true))
+    }
+    @Test fun proximityNeverBypassesKitchenOrProof(){
+        assertTrue(nearPickup("READY",150f))
+        assertFalse(nearPickup("READY",151f))
+        assertFalse(nearPickup("PREPARING",1f))
+        assertFalse(nearPickup("PICKED_UP",1f))
     }
     @Test fun policy(){
         assertFalse(shouldSend(3999,15f))

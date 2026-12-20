@@ -7,7 +7,16 @@ import android.graphics.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.foundation.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.MyLocation
+import androidx.compose.ui.graphics.Color as UiColor
+import androidx.compose.ui.platform.LocalDensity
+import org.maplibre.android.camera.CameraPosition
+import kotlin.math.roundToInt
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -59,8 +68,8 @@ fun RouteLabel(r:Road){
 }
 
 @Composable
-fun Home(ui:Ui,vm:Dispatch,dark:Boolean,granted:Boolean,toggle:()->Unit){
-    val order=ui.active.firstOrNull()
+fun Home(ui:Ui,vm:Dispatch,dark:Boolean,granted:Boolean,selected:String?,navigation:@Composable ()->Unit,toggle:()->Unit){
+    val order=ui.active.find{it.id==selected}?:ui.active.firstOrNull()
     val f=ui.fix?:ui.me?.location
     val picked=order?.status=="PICKED_UP"
     val target=if(picked)order?.drop else order?.pickup
@@ -68,7 +77,7 @@ fun Home(ui:Ui,vm:Dispatch,dark:Boolean,granted:Boolean,toggle:()->Unit){
     var origin by remember(target,picked){mutableStateOf<LatLng?>(null)}
     var requested by remember(target,picked){mutableLongStateOf(-30000)}
     var follow by rememberSaveable{mutableStateOf(true)}
-    var center by rememberSaveable{mutableStateOf(doubleArrayOf(51.16,71.43,12.0))}
+    val center=rememberSaveable{doubleArrayOf(51.16,71.43,12.0)}
     LaunchedEffect(f,target,picked){
         if(f!=null && target!=null){
             val p=LatLng(f.lat,f.lng)
@@ -79,41 +88,78 @@ fun Home(ui:Ui,vm:Dispatch,dark:Boolean,granted:Boolean,toggle:()->Unit){
             }
         }
     }
-    Box(Modifier.fillMaxSize()){
+    var expanded by remember{mutableStateOf(false)}
+    var top by remember{mutableIntStateOf(0)}
+    var credit by remember{mutableIntStateOf(0)}
+    MapWithSheet(order,ui,vm,road,navigation){sheet->
         val style=if(dark || ui.data.night)BuildConfig.DARK else BuildConfig.LIGHT
         key(style){
-            VectorMap(style,order,f,road,follow,center,{center=it},{follow=false})
+            VectorMap(style,order,f,road,follow,center,sheet,top,credit,{it.copyInto(center)},{follow=false})
         }
-        Column(Modifier.padding(16.dp)){
-            Surface(shape=Tile){
-                Column(Modifier.padding(8.dp)){
-                    if(!granted)Hint(str(R.string.need))
-                    if(!ui.online)Hint(str(R.string.offline_state))
-                    if(ui.online && granted && ui.fix==null)Hint(str(R.string.locating))
-                    if(ui.online && granted)RowLine{
-                        Text("●",color=androidx.compose.ui.graphics.Color(0xff34c778))
-                        Strong(str(R.string.online))
+        Column(Modifier.align(Alignment.TopCenter).onSizeChanged{top=it.height}.padding(top=8.dp),
+            horizontalAlignment=Alignment.CenterHorizontally){
+            Notice(ui,vm)
+            Surface(shape=Tile,shadowElevation=3.dp){
+            Column(Modifier.padding(horizontal=12.dp)){
+                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                    Row(Modifier.clickable{expanded=!expanded}.heightIn(min=48.dp),
+                        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                        Box(Modifier.size(10.dp).background(if(ui.online)UiColor(0xff34c778) else palette.outline,CircleShape))
+                        Strong(str(if(ui.online)R.string.online else R.string.offline_state))
                     }
-                    Action(if(!granted)R.string.location else if(ui.online)R.string.stop_work else R.string.start_work,
-                        !ui.busy && (!granted || !ui.online || ui.active.isEmpty()),ui.online,toggle)
+                    Switch(ui.online,onCheckedChange={toggle()},
+                        enabled=!ui.busy && (!granted || !ui.online || ui.active.isEmpty()))
+                }
+                if(expanded){
+                    Hint(str(when{
+                        !granted->R.string.need
+                        ui.online && ui.fix==null->R.string.locating
+                        ui.online->R.string.tracking
+                        else->R.string.rationale
+                    }))
+                    Spacer(Modifier.height(10.dp))
                 }
             }
         }
-        Column(Modifier.align(Alignment.BottomCenter).padding(12.dp)){
-            if(!follow)Pill(str(R.string.location)){follow=true}
-            if(order!=null)Panel(click={vm.open(order.id)}){
-                Summary(order)
-                road?.let{RouteLabel(it)}
-                Action(R.string.view_job){vm.open(order.id)}
+        }
+        Column(Modifier.align(Alignment.BottomCenter).offset{IntOffset(0,-sheet())}){
+            FloatingActionButton(onClick={follow=true},modifier=Modifier.align(Alignment.End).padding(8.dp),
+                shape=CircleShape,containerColor=palette.surface){
+                Icon(Icons.Outlined.MyLocation,str(R.string.location),tint=if(follow)palette.primary else palette.onSurface)
             }
-            Surface(shape=Tile){Text(BuildConfig.CREDIT,style=MaterialTheme.typography.labelSmall,modifier=Modifier.padding(5.dp))}
+            Surface(Modifier.fillMaxWidth().onSizeChanged{credit=it.height}){
+                Text(BuildConfig.CREDIT,style=MaterialTheme.typography.labelSmall,modifier=Modifier.padding(5.dp))
+            }
         }
     }
 }
 
+private fun rider(view:MapView,fill:Int,ink:Int):Bitmap {
+    val size=(52*view.resources.displayMetrics.density).roundToInt()
+    val bitmap=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888)
+    val canvas=Canvas(bitmap)
+    canvas.scale(size/52f,size/52f)
+    val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=ink;strokeCap=Paint.Cap.ROUND}
+    canvas.drawCircle(26f,28f,23f,paint)
+    paint.color=fill
+    canvas.drawCircle(26f,28f,21f,paint)
+    paint.color=ink
+    canvas.drawPath(Path().apply{moveTo(19f,11f);lineTo(26f,0f);lineTo(33f,11f);close()},paint)
+    canvas.drawCircle(28f,17f,4f,paint)
+    canvas.drawRoundRect(10f,21f,20f,30f,2f,2f,paint)
+    paint.style=Paint.Style.STROKE
+    paint.strokeWidth=3f
+    for(x in listOf(16f,36f))canvas.drawCircle(x,36f,4f,paint)
+    canvas.drawPath(Path().apply{
+        moveTo(16f,34f);lineTo(26f,34f);lineTo(31f,30f);lineTo(33f,24f);lineTo(36f,35f)
+        moveTo(26f,33f);lineTo(22f,28f);lineTo(25f,22f);lineTo(30f,25f);lineTo(35f,24f)
+    },paint)
+    return bitmap
+}
+
 @Composable
 private fun VectorMap(style:String,o:Order?,f:Fix?,road:Road?,follow:Boolean,center:DoubleArray,
-    save:(DoubleArray)->Unit,pan:()->Unit){
+    sheet:()->Int,top:Int,credit:Int,save:(DoubleArray)->Unit,pan:()->Unit){
     val context=LocalContext.current
     val view=remember{MapView(context,MapLibreMapOptions.createFromAttributes(context).textureMode(true)).apply{onCreate(null)}}
     val owner=LocalLifecycleOwner.current
@@ -128,8 +174,12 @@ private fun VectorMap(style:String,o:Order?,f:Fix?,road:Road?,follow:Boolean,cen
         }}
         owner.lifecycle.addObserver(observer)
         view.getMapAsync{m->
+            m.uiSettings.apply {
+                logoGravity=android.view.Gravity.BOTTOM or android.view.Gravity.START
+                attributionGravity=android.view.Gravity.BOTTOM or android.view.Gravity.START
+            }
             m.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(center[0],center[1]),center[2]))
-            m.addOnCameraMoveStartedListener{if(it==1)pan()}
+            m.addOnCameraMoveStartedListener{if(it==MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE)pan()}
             m.addOnCameraIdleListener{
                 val c=m.cameraPosition
                 c.target?.let{save(doubleArrayOf(it.latitude,it.longitude,c.zoom))}
@@ -138,26 +188,77 @@ private fun VectorMap(style:String,o:Order?,f:Fix?,road:Road?,follow:Boolean,cen
         }
         onDispose{owner.lifecycle.removeObserver(observer);view.onPause();view.onStop();view.onDestroy()}
     }
-    AndroidView({view},Modifier.fillMaxSize())
+    var size by remember{mutableStateOf(androidx.compose.ui.unit.IntSize.Zero)}
+    AndroidView({view},Modifier.fillMaxSize().onSizeChanged{size=it})
     val m=map?:return
+    val density=LocalDensity.current.density
+    val bounds=remember(o?.id,o?.status,f,road){
+        val points=buildList {
+            f?.let{add(LatLng(it.lat,it.lng))}
+            o?.let{add(it.pickup.coord());add(it.drop.coord())}
+            road?.coordinates?.forEach{if(it.size>=2)add(LatLng(it[1],it[0]))}
+        }
+        if(points.size>=2 && points.any{it!=points.first()})LatLngBounds.Builder().includes(points).build() else null
+    }
+    LaunchedEffect(m,bounds,f,follow,sheet,top,credit,size){
+        fun px(dp:Int)=(density*dp).roundToInt()
+        var first=true
+        snapshotFlow{sheet()}.collect{visible->
+            val edge=visible+credit
+            m.uiSettings.setLogoMargins(px(6),0,0,edge+px(8))
+            m.uiSettings.setAttributionMargins(px(104),0,0,edge+px(8))
+            // Once the visible map is smaller than a marker, stop refitting.
+            if(view.height-top-edge < px(144))return@collect
+            val bottom=edge+px(76)
+            if(view.height<=top+bottom || view.width==0)return@collect
+            if(!follow){
+                if(!m.padding.contentEquals(intArrayOf(0,top,0,bottom)))m.setPadding(0,top,0,bottom)
+                return@collect
+            }
+            val margin=minOf(px(32),(view.height-top-bottom)/3,view.width/4)
+            val pad=intArrayOf(margin,top+margin,margin,bottom+margin)
+            // Let the sheet spring drive camera frames during a drag or snap.
+            val camera=if(bounds!=null)m.getCameraForLatLngBounds(bounds,pad)
+                else f?.let{CameraPosition.Builder().target(LatLng(it.lat,it.lng)).zoom(15.0)
+                    .padding(0.0,top.toDouble(),0.0,bottom.toDouble()).build()}
+            if(camera!=null){
+                val update=CameraUpdateFactory.newCameraPosition(camera)
+                if(first && ValueAnimator.areAnimatorsEnabled())m.easeCamera(update,Motion.glide)
+                else m.moveCamera(update)
+            }else m.setPadding(0,top,0,bottom)
+            first=false
+        }
+    }
     val accent=palette.primary.toArgb()
     val paper=palette.surface.toArgb()
     val ink=palette.onSurface.toArgb()
-    DisposableEffect(m,o?.id){
-        val markers=listOfNotNull(o?.pickup,o?.drop).mapIndexed{i,p->
-            m.addMarker(MarkerOptions().position(p.coord()).icon(icon(view,ink,paper,if(i==0)"A" else "B")))
-        }
-        onDispose{markers.forEach{m.removeMarker(it)}}
-    }
     val styleObject=m.style?:return
+    // Keep pins in the style stack above the route, including during redraws.
+    DisposableEffect(m,o?.id,ink,paper){
+        val ids=mutableListOf<String>()
+        listOfNotNull(o?.pickup,o?.drop).forEachIndexed{i,p->
+            val id="damdi-stop-$i"
+            ids.add(id)
+            styleObject.addImage(id,icon(view,ink,paper,if(i==0)"A" else "B").bitmap)
+            styleObject.addSource(GeoJsonSource(id,Geo.fromLngLat(p.lng,p.lat)))
+            val pin=SymbolLayer(id,id).withProperties(iconImage(id),iconAllowOverlap(true),iconIgnorePlacement(true))
+            if(styleObject.getLayer("heading")!=null)styleObject.addLayerBelow(pin,"heading")
+            else styleObject.addLayer(pin)
+        }
+        onDispose{ids.forEach{id->
+            styleObject.removeLayer(id)
+            styleObject.removeSource(id)
+            styleObject.removeImage(id)
+        }}
+    }
     val position=remember(m){arrayOfNulls<LatLng>(1)}
     val bearing=remember(m){floatArrayOf(0f)}
     val source=remember(m){GeoJsonSource("rider")}
     val symbol=remember(m){SymbolLayer("heading","rider").withProperties(
-        iconImage("arrow"),iconAllowOverlap(true),iconIgnorePlacement(true),iconRotationAlignment("map")
+        iconImage("damdi-courier-scooter-v1"),iconAllowOverlap(true),iconIgnorePlacement(true),iconRotationAlignment("map")
     )}
     DisposableEffect(m){
-        styleObject.addImage("arrow",icon(view,accent,paper,"▲").bitmap)
+        styleObject.addImage("damdi-courier-scooter-v1",rider(view,accent,paper))
         styleObject.addSource(source)
         styleObject.addLayer(symbol)
         onDispose{
@@ -165,7 +266,7 @@ private fun VectorMap(style:String,o:Order?,f:Fix?,road:Road?,follow:Boolean,cen
             styleObject.removeSource("rider")
         }
     }
-    DisposableEffect(m,f,follow){
+    DisposableEffect(m,f){
         val anim=ValueAnimator.ofFloat(0f,1f)
         if(f!=null){
             val dest=LatLng(f.lat,f.lng)
@@ -182,7 +283,6 @@ private fun VectorMap(style:String,o:Order?,f:Fix?,road:Road?,follow:Boolean,cen
                 symbol.setProperties(iconRotate(bearing[0]))
             }
             anim.start()
-            if(follow)m.easeCamera(CameraUpdateFactory.newLatLngZoom(dest,center[2].coerceAtLeast(15.0)),Motion.glide)
         }
         onDispose{anim.cancel()}
     }
@@ -197,7 +297,7 @@ private fun VectorMap(style:String,o:Order?,f:Fix?,road:Road?,follow:Boolean,cen
                 val layer=LineLayer(id,"leg").withProperties(lineWidth(if(id=="edge")9f else 5f),
                     lineColor(if(id=="edge")paper else if(o?.status=="PICKED_UP")ink else accent))
                 if(road?.approximate==true)layer.setProperties(lineDasharray(arrayOf(2f,2f)))
-                s.addLayerBelow(layer,"heading")
+                s.addLayerBelow(layer,if(o!=null)"damdi-stop-0" else "heading")
             }
             animator.duration=Motion.glide.toLong()
             animator.addUpdateListener{source.setGeoJson(LineString.fromLngLats(points.take(it.animatedValue as Int)))}

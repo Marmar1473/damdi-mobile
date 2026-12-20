@@ -93,7 +93,32 @@ data class Problem(
     val lockedUntil: String? = null,
 )
 
+@Serializable data class RestaurantContact(val phone:String?=null, val name:String="", val id:String="")
+@Serializable data class MenuName(val id:String, val name:String)
+@Serializable data class MenuSection(val items:List<MenuName>)
+@Serializable data class DeliveryMenu(val restaurant:RestaurantContact, val categories:List<MenuSection>)
+
+@Serializable
+data class CourierStats(
+    val from: String, val to: String, val delivered: Long,
+    val earningsMinor: Long, val averageMinor: Long, val daily: List<StatsDay>,
+)
+
+@Serializable
+data class StatsDay(val day: String, val delivered: Long, val earningsMinor: Long)
+
 interface Api {
+    @GET("api/analytics/courier")
+    suspend fun stats(@Query("days") days: Int): CourierStats
+
+    @GET("api/restaurants")
+    suspend fun restaurants(@Query("lang") language: String): List<RestaurantContact>
+
+    @GET("api/restaurants/{id}/menu")
+    suspend fun menu(@Path("id") id: String, @Query("lang") language: String): DeliveryMenu
+
+    @GET("api/restaurants/{id}")
+    suspend fun restaurant(@Path("id") id: String, @Query("lang") language: String): RestaurantContact
     @POST("api/auth/login") suspend fun login(@Body body: Map<String, String>): Session
 
     @GET("api/auth/me") suspend fun me(): User
@@ -126,3 +151,16 @@ interface Api {
 @Serializable data class Offer(val offerId:String,val orderId:String,val restaurantName:String,
     val restaurantAddress:String,val dropoffAddress:String,val distanceKm:Double,val cashToCollectMinor:Long,
     val secondsLeft:Long,val expiresAt:String,val pickupLat:Double,val pickupLng:Double,val dropoffLat:Double,val dropoffLng:Double)
+
+// Present translated labels without changing the dispatch order or its captured prices.
+internal fun Order.localized(menu: DeliveryMenu?): Order {
+    if (done || menu == null || menu.restaurant.id != restaurantId) return this
+    val names = menu.categories.flatMap { it.items }.associate { it.id to it.name }
+    return copy(
+        restaurantName = menu.restaurant.name.ifBlank { restaurantName },
+        items = items.map { item ->
+            val name = names[item.menuItemId]?.takeIf { it.isNotBlank() }
+            if (name == null) item else item.copy(name = name)
+        },
+    )
+}

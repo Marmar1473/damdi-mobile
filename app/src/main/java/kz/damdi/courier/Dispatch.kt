@@ -16,6 +16,8 @@ import java.time.Instant
 enum class Screen { Login, Password }
 data class Page(val screen:Screen)
 const val LATE_MINUTES=30
+const val ARRIVAL_METERS=150f
+internal fun nearPickup(status:String,meters:Float)=status=="READY" && meters in 0f..ARRIVAL_METERS
 fun remaining(deadline:Long,now:Long)=((deadline-now+999)/1000).coerceAtLeast(0)
 fun canReturn(status:String)=status in listOf("ACCEPTED","PREPARING","READY")
 fun shouldSend(age:Long,meters:Float)=age>=4000 && (meters>=6 || age>=60000)
@@ -221,5 +223,25 @@ class Dispatch internal constructor(private val store:CourierStore, private val 
         ui=ui.copy(fix=f)
         return request{api.locate(f)}!=null
     }
+    suspend fun earnings(days: Int): CourierStats? {
+        if (!ui.allowed || days !in listOf(7, 30, 90)) return null
+        val user = ui.user?.id
+        return request { api.stats(days) }?.takeIf { ui.user?.id == user }
+    }
+
+    // Catalogue failures must never interrupt claiming, pickup or proof upload.
+    suspend fun menu(id: String, language: String): DeliveryMenu? =
+        optional { api.menu(id, language) } ?: optional {
+            DeliveryMenu(api.restaurant(id, language), emptyList())
+        }
+
+    suspend fun restaurants(language: String) =
+        optional { api.restaurants(language) }.orEmpty().associateBy { it.id }
+
+    private suspend fun <T> optional(load: suspend () -> T): T? =
+        try { load() }
+        catch (e: CancellationException) { throw e }
+        catch (_: Exception) { null }
+
     suspend fun route(f:Fix,p:Point)=request{api.route(f.lat,f.lng,p.lat,p.lng)}
 }
