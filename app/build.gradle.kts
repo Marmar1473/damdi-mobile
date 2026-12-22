@@ -33,16 +33,29 @@ android {
     }
     buildTypes {
         release {
-            isMinifyEnabled=true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"),"rules.pro")
-            signingConfig=signingConfigs.findByName("production")
+            isMinifyEnabled = true
+            isShrinkResources = true
+
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "rules.pro"
+            )
+
+            signingConfig = signingConfigs.findByName("production")
         }
+
         create("staging") {
             initWith(getByName("release"))
-            applicationIdSuffix=".staging"
+
+            applicationIdSuffix = ".staging"
             matchingFallbacks += "release"
+
+            signingConfig = signingConfigs.getByName("debug")
         }
-        debug { applicationIdSuffix=".debug" }
+
+        debug {
+            applicationIdSuffix = ".debug"
+        }
         all {
             val dev=name=="debug"
             val prefix="DAMDI_"+name.uppercase()+"_"
