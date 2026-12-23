@@ -9,6 +9,13 @@ import javax.inject.Inject
 import kotlinx.coroutines.*
 import kz.damdi.courier.core.Fix
 
+internal fun usableFix(ageMs: Long, accuracy: Float, previousAgeMs: Long?, previousAccuracy: Float): Boolean {
+    if (ageMs !in 0..30_000L || accuracy !in 0f..250f) return false
+    if (previousAgeMs == null) return true
+    if (ageMs > previousAgeMs) return false
+    return previousAgeMs >= 12_000L || accuracy <= maxOf(30f, previousAccuracy * 1.5f)
+}
+
 @AndroidEntryPoint
 class TrackingService:Service(),LocationListener {
     @Inject lateinit var dispatch:Dispatch
@@ -17,16 +24,43 @@ class TrackingService:Service(),LocationListener {
     private val gps by lazy {getSystemService(LocationManager::class.java)}
     private var latest:Location?=null
     override fun onBind(intent:Intent?)=null
-    override fun onLocationChanged(location:Location){latest=location}
-    override fun onProviderDisabled(provider:String){latest=null;dispatch.trackingError()}
-    override fun onProviderEnabled(provider:String){}
+    private var subscribedAt = 0L
+    private fun Location.age() = SystemClock.elapsedRealtime() - elapsedRealtimeNanos / 1_000_000
+    private fun Location.fix() = Fix(latitude, longitude, bearing.takeIf { hasBearing() })
+    override fun onLocationChanged(location: Location) {
+        if (!location.hasAccuracy() || !usableFix(location.age(), location.accuracy, latest?.age(), latest?.accuracy ?: 0f)) return
+        latest = location
+        dispatch.deviceFix(location.fix())
+    }
+    private fun subscribe() {
+        subscribedAt = SystemClock.elapsedRealtime()
+        runCatching { gps.removeUpdates(this) }
+        val providers = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER) +
+            if (Build.VERSION.SDK_INT >= 31) listOf(LocationManager.FUSED_PROVIDER) else emptyList()
+        var listening = false
+        for (provider in providers) {
+            runCatching {
+                gps.requestLocationUpdates(provider, 4000L, 0f, this)
+                if (gps.isProviderEnabled(provider)) listening = true
+            }
+        }
+        if (!listening) dispatch.trackingError()
+    }
+    override fun onProviderDisabled(provider:String) {
+        if (!gps.isLocationEnabled) {
+            latest = null
+            dispatch.deviceFix(null)
+            dispatch.trackingError()
+        }
+    }
+    override fun onProviderEnabled(provider:String) {}
     override fun onStatusChanged(provider:String?,status:Int,extras:Bundle?){}
     private fun notice(channel:String,title:String)=Notification.Builder(this,channel)
         .setSmallIcon(R.drawable.mark).setContentTitle(title)
         .setContentIntent(PendingIntent.getActivity(this,0,Intent(this,MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE))
     private fun recentFix() = latest?.takeIf {
-        (SystemClock.elapsedRealtime() - it.elapsedRealtimeNanos / 1000000) in 0L..60000L
+        it.age() in 0L..30_000L
     }
     override fun onCreate(){
         super.onCreate()
@@ -39,9 +73,17 @@ class TrackingService:Service(),LocationListener {
             })
         }
         startForeground(10,notice("gps",getString(R.string.tracking)).setOngoing(true).build())
-        runCatching{
-            gps.requestLocationUpdates(LocationManager.GPS_PROVIDER,4000L,0f,this)
-        }.onFailure{dispatch.trackingError();stopSelf()}
+        subscribe()
+        scope.launch {
+            while (isActive) {
+                delay(2000)
+                if (recentFix() == null) {
+                    latest = null
+                    dispatch.deviceFix(null)
+                    if (SystemClock.elapsedRealtime() - subscribedAt >= 30_000) subscribe()
+                }
+            }
+        }
         scope.launch{
             var previous = dispatch.state.value.active.associate { it.id to it.status }
             var last:String?=null
@@ -91,20 +133,29 @@ class TrackingService:Service(),LocationListener {
         scope.launch{
             var sent:Location?=null
             var time=0L
-            var wait=4000L
-            while(isActive){
-                val loc=latest
-                val now=SystemClock.elapsedRealtime()
-                if(loc!=null && now-loc.elapsedRealtimeNanos/1000000<60000 && shouldSend(now-time,sent?.distanceTo(loc)?:Float.MAX_VALUE)){
-                    if(dispatch.send(Fix(loc.latitude,loc.longitude,loc.bearing.takeIf{loc.hasBearing()}))){
-                        sent=loc;time=now;wait=4000
-                    }else wait=(wait*2).coerceAtMost(60000)
+            var retry = 2000L
+            while (isActive) {
+                val loc = recentFix()
+                val now = SystemClock.elapsedRealtime()
+                if (loc != null && (sent == null || shouldSend(now-time, sent.distanceTo(loc)))) {
+                    if (dispatch.send(loc.fix())) {
+                        sent = loc
+                        time = now
+                        retry = 2000L
+                    } else {
+                        delay(retry)
+                        retry = (retry * 2).coerceAtMost(8000L)
+                        continue
+                    }
                 }
-                delay(wait)
+                delay(1000)
             }
         }
     }
-    override fun onStartCommand(intent:Intent?,flags:Int,startId:Int)=START_NOT_STICKY
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == "refresh" || (recentFix() == null && SystemClock.elapsedRealtime()-subscribedAt > 5000)) subscribe()
+        return START_NOT_STICKY
+    }
     override fun onDestroy(){
         scope.cancel()
         gps.removeUpdates(this)

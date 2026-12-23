@@ -20,7 +20,7 @@ const val ARRIVAL_METERS=150f
 internal fun nearPickup(status:String,meters:Float)=status=="READY" && meters in 0f..ARRIVAL_METERS
 fun remaining(deadline:Long,now:Long)=((deadline-now+999)/1000).coerceAtLeast(0)
 fun canReturn(status:String)=status in listOf("ACCEPTED","PREPARING","READY")
-fun shouldSend(age:Long,meters:Float)=age>=4000 && (meters>=6 || age>=60000)
+fun shouldSend(age:Long,meters:Float)=age>=4000 && (meters>=6 || age>=20000)
 fun reroute(age:Long,meters:Float)=age>=30000 && meters>=200
 internal fun deliveryNotice(previous: String?, current: String): Int? = when {
     previous == current -> null
@@ -247,8 +247,12 @@ class Dispatch internal constructor(private val store:CourierStore, private val 
         if (!visible && ui.online) ui = ui.copy(active = orders.filterNot { it.done })
     }
 
+    fun deviceFix(f: Fix?) {
+        if (ui.online) ui = ui.copy(fix = f, error = if (f != null && ui.error == R.string.need) null else ui.error)
+    }
+
     suspend fun send(f:Fix):Boolean {
-        ui=ui.copy(fix=f)
+        if (!ui.online) return false
         return request{api.locate(f)}!=null
     }
     suspend fun earnings(days: Int): CourierStats? {

@@ -70,22 +70,48 @@ fun RouteLabel(r:Road){
 @Composable
 fun Home(ui:Ui,vm:Dispatch,dark:Boolean,granted:Boolean,selected:String?,navigation:@Composable ()->Unit,muted:Boolean,toggle:()->Unit){
     val order=ui.active.find{it.id==selected}?:ui.active.firstOrNull()
-    val f=ui.fix?:ui.me?.location
+    var local by remember(ui.online, granted) { mutableStateOf<Fix?>(null) }
+    var locating by remember(ui.online, granted) { mutableStateOf(false) }
+    var missed by remember(ui.online, granted) { mutableStateOf(false) }
+    val f=if (ui.online) ui.fix else local
+    val context = androidx.compose.ui.platform.LocalContext.current
     val picked=order?.status=="PICKED_UP"
     val target=if(picked)order?.drop else order?.pickup
-    var road by remember(target,picked){mutableStateOf<Road?>(null)}
-    var origin by remember(target,picked){mutableStateOf<LatLng?>(null)}
-    var requested by remember(target,picked){mutableLongStateOf(-30000)}
+    var road by remember(target,picked,f==null){mutableStateOf<Road?>(null)}
     var follow by rememberSaveable{mutableStateOf(true)}
     val center=rememberSaveable{doubleArrayOf(51.16,71.43,12.0)}
-    LaunchedEffect(f,target,picked){
-        if(f!=null && target!=null){
-            val p=LatLng(f.lat,f.lng)
-            val now=android.os.SystemClock.elapsedRealtime()
-            if(reroute(now-requested,origin?.distanceTo(p)?.toFloat()?:Float.MAX_VALUE)){
-                requested=now
-                vm.route(f,target)?.let{road=it;origin=p}
+    LaunchedEffect(locating, ui.online, granted) {
+        if (!locating || ui.online || !granted) return@LaunchedEffect
+        val point = locate(context.getSystemService(android.location.LocationManager::class.java))
+        local = point?.let { Fix(it.lat, it.lng) }
+        missed = point == null
+        locating = false
+    }
+    LaunchedEffect(local) {
+        if (local != null) {
+            kotlinx.coroutines.delay(30_000)
+            local = null
+        }
+    }
+    // Moving the marker must not cancel an in-flight directions request.
+    val latestFix by rememberUpdatedState(f)
+    LaunchedEffect(target,picked,f==null,ui.online){
+        if (target == null || f == null || !ui.online) return@LaunchedEffect
+        var origin: LatLng? = null
+        var requested = -30000L
+        while (true) {
+            val fix = latestFix ?: break
+            val p = LatLng(fix.lat,fix.lng)
+            val now = android.os.SystemClock.elapsedRealtime()
+            if(origin == null || reroute(now-requested,origin.distanceTo(p).toFloat())){
+                val result = vm.route(fix,target)
+                if (result != null) {
+                    requested=now
+                    road=result
+                    origin=p
+                }
             }
+            kotlinx.coroutines.delay(5000)
         }
     }
     var expanded by remember{mutableStateOf(false)}
@@ -117,10 +143,10 @@ fun Home(ui:Ui,vm:Dispatch,dark:Boolean,granted:Boolean,selected:String?,navigat
                             .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName))
                     }) { Text(str(R.string.notifications_off), color = palette.error) }
                 }
-                if(expanded){
+                if(expanded || (ui.online && f==null) || missed || locating){
                     Hint(str(when{
                         !granted->R.string.need
-                        ui.online && ui.fix==null->R.string.locating
+                        locating || missed || (ui.online && ui.fix==null)->R.string.locating
                         ui.online->R.string.tracking
                         else->R.string.rationale
                     }))
@@ -130,7 +156,18 @@ fun Home(ui:Ui,vm:Dispatch,dark:Boolean,granted:Boolean,selected:String?,navigat
         }
         }
         Column(Modifier.align(Alignment.BottomCenter).offset{IntOffset(0,-sheet())}){
-            FloatingActionButton(onClick={follow=true},modifier=Modifier.align(Alignment.End).padding(8.dp),
+            FloatingActionButton(onClick={
+                follow=true
+                if (ui.online && granted) {
+                    runCatching {
+                        context.startForegroundService(android.content.Intent(context, TrackingService::class.java).setAction("refresh"))
+                    }.onFailure { vm.trackingError() }
+                } else if (granted) {
+                    missed = false
+                    local = null
+                    locating = true
+                } else expanded=true
+            },modifier=Modifier.align(Alignment.End).padding(8.dp),
                 shape=CircleShape,containerColor=palette.surface){
                 Icon(Icons.Outlined.MyLocation,str(R.string.location),tint=if(follow)palette.primary else palette.onSurface)
             }
@@ -277,7 +314,7 @@ private fun VectorMap(style:String,o:Order?,f:Fix?,road:Road?,follow:Boolean,cen
         val anim=ValueAnimator.ofFloat(0f,1f)
         if(f!=null){
             val dest=LatLng(f.lat,f.lng)
-            val start=position[0]?:dest
+            val start=position[0]?.takeIf { it.distanceTo(dest)<500 }?:dest
             val angle=bearing[0]
             val delta=((f.heading?:angle)-angle+540f)%360f-180f
             anim.duration=if(position[0]==null)0L else Motion.travel.toLong()
@@ -290,6 +327,9 @@ private fun VectorMap(style:String,o:Order?,f:Fix?,road:Road?,follow:Boolean,cen
                 symbol.setProperties(iconRotate(bearing[0]))
             }
             anim.start()
+        } else {
+            position[0]=null
+            source.setGeoJson("""{"type":"FeatureCollection","features":[]}""")
         }
         onDispose{anim.cancel()}
     }

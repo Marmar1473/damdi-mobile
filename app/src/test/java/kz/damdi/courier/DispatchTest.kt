@@ -176,6 +176,14 @@ class DispatchTest {
         assertFalse(nearPickup("PREPARING",1f))
         assertFalse(nearPickup("PICKED_UP",1f))
     }
+    @Test fun locationQualityAndHeartbeat(){
+        assertFalse(usableFix(30001,10f,null,0f))
+        assertFalse(usableFix(100,300f,null,0f))
+        assertFalse(usableFix(100,100f,1000,5f))
+        assertFalse(usableFix(2000,5f,500,20f))
+        assertTrue(usableFix(100,100f,13000,5f))
+        assertTrue(shouldSend(20000,0f))
+    }
     @Test fun policy(){
         assertFalse(shouldSend(3999,15f))
         assertFalse(shouldSend(5000,0f))
