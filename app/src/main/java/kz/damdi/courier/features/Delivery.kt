@@ -70,15 +70,20 @@ fun ColumnScope.Delivery(o:Order,ui:Ui,vm:Dispatch,restaurantPhone:String?){
         preview=false
         failed=runCatching{camera.launch(FileProvider.getUriForFile(context,context.packageName+".proof",file))}.isFailure
     }
-    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(18.dp),
+    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(start=18.dp,end=18.dp,top=18.dp),
         verticalArrangement=Arrangement.spacedBy(16.dp)){
         Column{
             Node(o,true,restaurantPhone)
             Node(o,false)
         }
         Surface(shape=Tile,color=palette.primaryContainer,modifier=Modifier.fillMaxWidth()){
-            Text(if(o.paymentStatus=="PAY_ON_DELIVERY")str(R.string.collect_cash,money(o.totalMinor)) else str(R.string.paid),
-                Modifier.padding(18.dp),style=DeliveryType.number)
+            Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+                o.courierEarningsMinor?.let {
+                    Text(str(R.string.order_earnings,money(it)),style=DeliveryType.number)
+                }
+                Text(if(o.paymentStatus=="PAY_ON_DELIVERY")str(R.string.collect_cash,money(o.totalMinor)) else str(R.string.paid),
+                    style=DeliveryType.body)
+            }
         }
         Surface(shape=Tile,color=palette.surfaceContainer){
             Column(Modifier.fillMaxWidth()){
@@ -108,7 +113,9 @@ fun ColumnScope.Delivery(o:Order,ui:Ui,vm:Dispatch,restaurantPhone:String?){
         }
     }
     Surface(shadowElevation=6.dp){
-        Box(Modifier.fillMaxWidth().padding(16.dp)){
+        Box(Modifier.fillMaxWidth()
+        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
+        .padding(horizontal=16.dp,vertical=6.dp)){
             when{
                 o.status=="READY"->ConfirmSlide(str(R.string.collected),!ui.busy){vm.pickup(o)}
                 !picked->DisabledAction(str(R.string.wait_kitchen))
@@ -200,6 +207,17 @@ internal fun confirmed(progress:Float,enabled:Boolean)=enabled && progress>=.9f
 
 @Composable
 internal fun ConfirmSlide(label:String,enabled:Boolean,confirm:()->Unit){
+    if(!enabled){
+        Surface(shape=Tile,color=palette.primaryContainer){
+            Row(Modifier.fillMaxWidth().heightIn(min=60.dp).padding(horizontal=16.dp),
+                horizontalArrangement=Arrangement.spacedBy(12.dp,Alignment.CenterHorizontally),
+                verticalAlignment=Alignment.CenterVertically){
+                CircularProgressIndicator(Modifier.size(22.dp),strokeWidth=2.dp)
+                Text(str(R.string.processing_action),style=DeliveryType.node)
+            }
+        }
+        return
+    }
     val haptic=LocalHapticFeedback.current
     var fraction by remember(label){mutableFloatStateOf(0f)}
     val available by rememberUpdatedState(enabled)

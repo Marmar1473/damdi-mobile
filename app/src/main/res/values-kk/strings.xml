@@ -143,7 +143,9 @@
     <string name="rationale">Экран өшкенде бақылау үшін нақты орынды және тапсырыс хабарландыруларын қосасыз ба? Желіге қосылуға GPS қажет.</string>
     <string name="tracking">Желіде · Орналасқан жер жіберілуде</string>
     <string name="incoming">Жаңа тапсырыс</string>
-    <string name="collect_cash">Қолма-қол %1$s алыңыз</string>
+    <string name="collect_cash">Клиенттен қолма-қол %1$s алыңыз</string>
+    <string name="order_earnings">Табысыңыз · %1$s</string>
+    <string name="processing_action">Жіберілуде…</string>
     <string name="take">Қабылдау</string>
     <string name="decline">Бас тарту</string>
     <string name="none">Әзірге жеткізілім жоқ</string>
@@ -186,7 +188,7 @@
     <string name="stats_completed">Жеткізілді: %1$d</string>
     <string name="stats_average">Бір жеткізуге орташа</string>
     <string name="stats_money">Табыс</string>
-    <string name="stats_note">Есеп аяқталған жеткізулердің ақысына негізделген. Күндер Астана уақытымен есептеледі.</string>
+    <string name="stats_note">Жаңа тапсырыстар үшін 500 ₸ және түзу сызық бойымен әр км үшін 100 ₸. Астана уақыты бойынша аяқталған жеткізілімдер есептеледі.</string>
     <string name="stats_tap">Күнді таңдау үшін бағанды басыңыз.</string>
     <string name="stats_swipe">Басқа күндерді көру үшін графикті сырғытып, бағанды басыңыз.</string>
     <string name="stats_failed">Статистиканы жаңарту мүмкін болмады.</string>
@@ -201,4 +203,10 @@
     <string name="photo_unreadable">Фотосуретті оқу мүмкін болмады.</string>
     <string name="photo_missing">Фотода тапсырыс көрінбейді.</string>
     <string name="photo_timeout">Жүктеу немесе тексеру уақыты аяқталды.</string>
+    <string name="transport">Көлік</string>
+    <string name="notifications">Хабарландыру баптаулары</string>
+    <string name="assigned_delivery">Жеткізу тағайындалды</string>
+    <string name="ready_pickup">Тапсырыс алып кетуге дайын</string>
+    <string name="support_intro">Әкімшіге жазыңыз</string>
+    <string name="notifications_off">Хабарландыру өшірулі</string>
 </resources>

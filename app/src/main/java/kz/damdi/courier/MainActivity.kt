@@ -134,7 +134,11 @@ fun Shell(ui:Ui,vm:Dispatch,dark:Boolean){
         granted=activity.checkSelfPermission(gps)==0
         if(granted && !ui.online)vm.availability(true)
     }
-    LifecycleResumeEffect(ui.allowed){
+    val notifications = remember { activity.getSystemService(android.app.NotificationManager::class.java) }
+    var muted by remember { mutableStateOf(false) }
+    LifecycleResumeEffect(ui.allowed, ui.data.sound, ui.online){
+        val channel = notifications.getNotificationChannel(if (ui.data.sound) "offers" else "quiet")
+        muted = !notifications.areNotificationsEnabled() || channel?.importance == android.app.NotificationManager.IMPORTANCE_NONE
         granted=activity.checkSelfPermission(gps)==0
         onPauseOrDispose{}
     }
@@ -165,20 +169,20 @@ fun Shell(ui:Ui,vm:Dispatch,dark:Boolean){
             !ui.allowed->Auth(ui,vm,Screen.Password){}
             else->key(ui.user?.id){
                 var tab by rememberSaveable{mutableIntStateOf(0)}
-                var password by rememberSaveable{mutableStateOf(false)}
+                var page by rememberSaveable{mutableStateOf<Screen?>(null)}
                 var rationale by remember{mutableStateOf(false)}
                 val holder=rememberSaveableStateHolder()
                 var selected by rememberSaveable{mutableStateOf<String?>(null)}
                 LaunchedEffect(ui.detail){
                     ui.detail?.let{
                         selected=it
-                        password=false
+                        page=null
                         tab=0
                         vm.open(null)
                     }
                 }
-                BackHandler(password || tab!=0){
-                    when {password->password=false;else->tab=0}
+                BackHandler(page != null || tab!=0){
+                    if (page != null) page = null else tab = 0
                 }
                 val navigation: @Composable ()->Unit = {
                     NavigationBar(containerColor=palette.surfaceContainer,tonalElevation=0.dp){
@@ -190,7 +194,7 @@ fun Shell(ui:Ui,vm:Dispatch,dark:Boolean){
                     }
                 }
                 holder.SaveableStateProvider(tab){
-                    if(tab==0)Home(ui,vm,dark,granted,selected,navigation){
+                    if(tab==0) Home(ui,vm,dark,granted,selected,navigation,muted){
                         if(!granted || !ui.online)rationale=true
                         else if(ui.active.isEmpty())vm.availability(false)
                     } else Column(Modifier.fillMaxSize()){
@@ -198,13 +202,14 @@ fun Shell(ui:Ui,vm:Dispatch,dark:Boolean){
                             WindowInsetsSides.Horizontal+WindowInsetsSides.Top)).imePadding()){
                             Notice(ui,vm)
                             when {
-                                password->PageEntrance{Auth(ui,vm,Screen.Password){password=false}}
+                                page == Screen.Support -> PageEntrance { Support(vm) { page = null } }
+                                page == Screen.Password ->PageEntrance{Auth(ui,vm,Screen.Password){page=null}}
                                 tab==1->Deliveries(ui,vm)
                                 tab==2->PageEntrance { Statistics(vm) }
-                                else->Profile(ui,vm){password=true}
+                                else->Profile(ui,vm){page=it.screen}
                             }
                         }
-                        if(!password)navigation()
+                        if(page == null)navigation()
                     }
                 }
                 if(rationale && ui.offer==null)Confirm(R.string.rationale,{rationale=false}){

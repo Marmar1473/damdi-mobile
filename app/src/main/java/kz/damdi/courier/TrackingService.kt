@@ -25,6 +25,9 @@ class TrackingService:Service(),LocationListener {
         .setSmallIcon(R.drawable.mark).setContentTitle(title)
         .setContentIntent(PendingIntent.getActivity(this,0,Intent(this,MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE))
+    private fun recentFix() = latest?.takeIf {
+        (SystemClock.elapsedRealtime() - it.elapsedRealtimeNanos / 1000000) in 0L..60000L
+    }
     override fun onCreate(){
         super.onCreate()
         manager.createNotificationChannel(NotificationChannel("gps",getString(R.string.online),2))
@@ -40,14 +43,31 @@ class TrackingService:Service(),LocationListener {
             gps.requestLocationUpdates(LocationManager.GPS_PROVIDER,4000L,0f,this)
         }.onFailure{dispatch.trackingError();stopSelf()}
         scope.launch{
+            var previous = dispatch.state.value.active.associate { it.id to it.status }
             var last:String?=null
             dispatch.state.collect{ui->
-                if(!ui.online)stopSelf()
+                if (!ui.online) {
+                    stopSelf()
+                    return@collect
+                }
+                if (!manager.areNotificationsEnabled()) return@collect
+                val channel = if (ui.data.sound) "offers" else "quiet"
+                for (order in ui.active) {
+                    val title = deliveryNotice(previous[order.id], order.status) ?: continue
+                    manager.notify(order.id, 12, notice(channel, getString(title))
+                        .setCategory(Notification.CATEGORY_STATUS)
+                        .setVisibility(Notification.VISIBILITY_PRIVATE)
+                        .setContentText(order.restaurantName)
+                        .setAutoCancel(true).build())
+                }
+                val current = ui.active.associate { it.id to it.status }
+                for (id in previous.keys - current.keys) manager.cancel(id, 12)
+                previous = current
                 val o=ui.offer
                 if(o==null) manager.cancel(11)
                 else if(o.offerId!=last){
-                    val channel=if(ui.data.sound)"offers" else "quiet"
                     manager.notify(11,notice(channel,getString(R.string.incoming))
+                        .setCategory(Notification.CATEGORY_EVENT)
                         .setVisibility(Notification.VISIBILITY_PRIVATE)
                         .setContentText(o.restaurantName)
                         .setTimeoutAfter((ui.deadline-SystemClock.elapsedRealtime()).coerceAtLeast(1)).build())
@@ -56,9 +76,15 @@ class TrackingService:Service(),LocationListener {
             }
         }
         scope.launch{
+            while (isActive) {
+                dispatch.refreshAssignments()
+                delay(10000)
+            }
+        }
+        scope.launch{
             var wait=2000L
             while(isActive){
-                wait=if(dispatch.poll())2000 else (wait*2).coerceAtMost(60000)
+                wait=if(dispatch.poll(tracking = recentFix() != null))2000 else (wait*2).coerceAtMost(60000)
                 delay(wait)
             }
         }
@@ -83,6 +109,7 @@ class TrackingService:Service(),LocationListener {
         scope.cancel()
         gps.removeUpdates(this)
         manager.cancel(11)
+        manager.activeNotifications.filter { it.id == 12 }.forEach { manager.cancel(it.tag, it.id) }
         super.onDestroy()
     }
 }

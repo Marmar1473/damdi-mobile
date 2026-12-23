@@ -63,6 +63,7 @@ data class Order(
     val createdAt: String,
     val items: List<Item>,
     val history: List<Change> = emptyList(),
+    val courierEarningsMinor: Long? = null,
 ) {
     val done
         get() = status in listOf("DELIVERED", "CANCELLED")
@@ -107,7 +108,14 @@ data class CourierStats(
 @Serializable
 data class StatsDay(val day: String, val delivered: Long, val earningsMinor: Long)
 
+@Serializable data class Message(val id: String, val author: String, val text: String)
+@Serializable data class Conversation(val status: String, val messages: List<Message>)
+
 interface Api {
+    @GET("api/support/conversation") suspend fun chat(): Conversation
+    @POST("api/support/messages") suspend fun message(@Body body: Map<String, String>): Conversation
+    @PATCH("api/couriers/me/vehicle") suspend fun vehicle(@Body body: Map<String, String>): Courier
+
     @GET("api/analytics/courier")
     suspend fun stats(@Query("days") days: Int): CourierStats
 

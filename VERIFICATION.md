@@ -42,3 +42,8 @@ Debug build and Android test APK assembled. All 13 unit tests passed.
 Pixel 7 Pro, local API, offline demo courier. Checked RU, KK and EN, 7/30/90 days, scrolling and selecting daily bars. Rechecked metric retention across periods and zero-delivery day selection on the final APK.
 GET /api/analytics/courier reports delivery fees for completed orders. Offers retain the supplied restaurant label because they lack a restaurant ID.
 No instrumentation run, live GPS or delivery flow tested in this pass.
+
+## 2026-12-23 · Shift notifications, support and vehicle
+
+Debug APK (AWS gateway) and debug Android test APK assembled. All 15 JVM tests passed, including fresh GPS background presence and assignment notification transitions. The Android instrumentation suite was not run.
+After updating both backend services, verify profile vehicle persistence and direct support replies. Test offers, manual assignment and READY with screen locked, plus a blocked notification channel. Live device delivery and timing remain unverified.

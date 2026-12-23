@@ -13,7 +13,7 @@ import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.MediaType.Companion.toMediaType
 import java.time.Instant
 
-enum class Screen { Login, Password }
+enum class Screen { Login, Password, Support }
 data class Page(val screen:Screen)
 const val LATE_MINUTES=30
 const val ARRIVAL_METERS=150f
@@ -22,6 +22,12 @@ fun remaining(deadline:Long,now:Long)=((deadline-now+999)/1000).coerceAtLeast(0)
 fun canReturn(status:String)=status in listOf("ACCEPTED","PREPARING","READY")
 fun shouldSend(age:Long,meters:Float)=age>=4000 && (meters>=6 || age>=60000)
 fun reroute(age:Long,meters:Float)=age>=30000 && meters>=200
+internal fun deliveryNotice(previous: String?, current: String): Int? = when {
+    previous == current -> null
+    current == "READY" -> R.string.ready_pickup
+    previous == null && current in listOf("ACCEPTED", "PREPARING") -> R.string.assigned_delivery
+    else -> null
+}
 fun terminal(code:Int)=code==404 || code==409
 
 data class Ui(val data:Snapshot=Snapshot(),val ready:Boolean=false,val busy:Boolean=false,
@@ -138,6 +144,14 @@ class Dispatch internal constructor(private val store:CourierStore, private val 
         val session=api.password(body)
         settings(ui.data.copy(session=session));done()
     }
+    fun vehicle(type: String) = action {
+        val me = api.vehicle(mapOf("vehicle" to type))
+        ui = ui.copy(me = me)
+    }
+    suspend fun conversation(): Conversation? = if (ui.allowed) request { api.chat() } else null
+    suspend fun message(text: String): Conversation? =
+        if (ui.allowed && text.isNotBlank()) request { api.message(mapOf("text" to text.trim())) } else null
+
     fun availability(value:Boolean)=action {
         if(!value && ui.active.isNotEmpty())return@action
         val me=api.online(mapOf("available" to value))
@@ -154,7 +168,12 @@ class Dispatch internal constructor(private val store:CourierStore, private val 
         ui=ui.copy(offer=null,detail=if(accept)o.orderId else ui.detail)
     }
     fun claim(id:String)=action {api.claim(id);open(id)}
-    fun pickup(o:Order)=action {if(o.status=="READY")api.pickup(o.id,mapOf("to" to "PICKED_UP"))}
+    fun pickup(o:Order)=action {
+        if(o.status=="READY" && ui.active.any { it.id==o.id && it.status=="READY" }){
+            api.pickup(o.id,mapOf("to" to "PICKED_UP"))
+            ui=ui.copy(active=ui.active.map { if(it.id==o.id) it.copy(status="PICKED_UP") else it })
+        }
+    }
     fun release(o:Order,reason:String)=action {
         if(canReturn(o.status)){
             api.release(o.id,mapOf("reason" to reason.trim().take(300)))
@@ -162,6 +181,7 @@ class Dispatch internal constructor(private val store:CourierStore, private val 
         }
     }
     fun upload(id:String,file:java.io.File)=action {
+        if(ui.photos[id]?.status in listOf("PENDING","VERIFIED")) return@action
         val type="image/jpeg"
         val target=api.upload(id,mapOf("contentType" to type))
         val url=requireNotNull(BuildConfig.API.toHttpUrl().resolve(target.url))
@@ -172,6 +192,7 @@ class Dispatch internal constructor(private val store:CourierStore, private val 
             storage.newCall(req.build()).execute().use{check(it.isSuccessful)}
             file.delete()
         }
+        ui=ui.copy(photos=ui.photos+(id to Photo("PENDING")))
     }
     fun retry(){
         if(ui.until<=System.currentTimeMillis())clear()
@@ -202,7 +223,7 @@ class Dispatch internal constructor(private val store:CourierStore, private val 
         return true
     }
     private var lastProfile=0L
-    suspend fun poll():Boolean {
+    suspend fun poll(tracking: Boolean = false):Boolean {
         if(!ui.online || ui.busy && ui.offer!=null)return true
         if(!visible && clock()-lastProfile>=60000){
             lastProfile=clock()
@@ -211,7 +232,7 @@ class Dispatch internal constructor(private val store:CourierStore, private val 
             if(!ui.online){ui=ui.copy(offer=null);return true}
         }
         val start=clock()
-        val offers=request{api.offers(!visible)}?:return false
+        val offers=request{api.offers(!visible && !tracking)}?:return false
         if(!ui.online)return true
         val offer=offers.firstOrNull()
         val end=start+(offer?.secondsLeft?:0)*1000
@@ -219,6 +240,13 @@ class Dispatch internal constructor(private val store:CourierStore, private val 
         ui=ui.copy(offer=offer?.takeIf{deadline>clock()},deadline=deadline)
         return true
     }
+    // While the Activity is stopped, watch assignments as well as short-lived offers.
+    suspend fun refreshAssignments() {
+        if (visible || !ui.online || ui.busy) return
+        val orders = request { api.orders(true) } ?: return
+        if (!visible && ui.online) ui = ui.copy(active = orders.filterNot { it.done })
+    }
+
     suspend fun send(f:Fix):Boolean {
         ui=ui.copy(fix=f)
         return request{api.locate(f)}!=null

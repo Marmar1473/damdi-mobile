@@ -82,6 +82,22 @@ class DispatchTest {
         assertEquals(past, past.localized(menu))
     }
 
+    @Test fun freshTrackingKeepsShiftActive() = runTest {
+        val vm = open()
+        assertTrue(background)
+        vm.poll(tracking = true)
+        assertFalse(background)
+        vm.poll(tracking = false)
+        assertTrue(background)
+    }
+
+    @Test fun notifyOnlyOnNewAssignmentOrPickupReadiness() {
+        assertEquals(R.string.assigned_delivery, deliveryNotice(null,"PREPARING"))
+        assertEquals(R.string.ready_pickup, deliveryNotice("PREPARING","READY"))
+        assertNull(deliveryNotice("READY","READY"))
+        assertNull(deliveryNotice("READY","PICKED_UP"))
+    }
+
     @Test fun timerAndBackground()=runTest{
         val vm=open()
         assertTrue(background)

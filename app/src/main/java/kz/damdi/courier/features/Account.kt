@@ -27,6 +27,7 @@ import androidx.compose.ui.res.stringResource as str
 import androidx.compose.ui.text.input.*
 import androidx.compose.ui.unit.*
 import androidx.core.os.LocaleListCompat
+import androidx.lifecycle.repeatOnLifecycle
 import java.time.*
 import java.util.Locale
 import kotlinx.coroutines.*
@@ -126,6 +127,7 @@ fun Profile(ui: Ui, vm: Dispatch, open: (Page) -> Unit) {
         Title(u.fullName)
         Hint(u.email)
         u.phone?.let { Hint(it) }
+        Action(R.string.support) { open(Page(Screen.Support)) }
         Action(R.string.change,quiet=true){open(Page(Screen.Password))}
         Section(str(R.string.language))
         val languages = listOf("ru", "en", "kk").map(Locale::forLanguageTag)
@@ -145,16 +147,36 @@ fun Profile(ui: Ui, vm: Dispatch, open: (Page) -> Unit) {
             vm::theme,
         )
         ui.me?.vehicle?.let { vehicle ->
-            Hint(when (vehicle.uppercase()) {
-                "BICYCLE", "BIKE" -> str(R.string.vehicle_bicycle)
-                "SCOOTER" -> str(R.string.vehicle_scooter)
-                "CAR" -> str(R.string.vehicle_car)
-                "FOOT" -> str(R.string.vehicle_foot)
-                else -> vehicle
-            })
+            val vehicles = listOf("BICYCLE", "SCOOTER", "CAR", "FOOT")
+            val labels = listOf(str(R.string.vehicle_bicycle), str(R.string.vehicle_scooter),
+                str(R.string.vehicle_car), str(R.string.vehicle_foot))
+            val selected = vehicles.indexOf(if (vehicle == "BIKE") "BICYCLE" else vehicle)
+            var expanded by remember { mutableStateOf(false) }
+            Box {
+                Panel(click = { if (!ui.busy) expanded = true }) {
+                    RowLine {
+                        Strong(str(R.string.transport), Modifier.weight(1f))
+                        Text(labels.getOrNull(selected) ?: vehicle)
+                        Icon(Icons.Outlined.ExpandMore, null)
+                    }
+                }
+                DropdownMenu(expanded, { expanded = false }) {
+                    vehicles.forEachIndexed { index, type ->
+                        DropdownMenuItem(
+                            text = { Text(labels[index]) },
+                            enabled = index != selected && !ui.busy,
+                            onClick = { expanded = false; vm.vehicle(type) },
+                        )
+                    }
+                }
+            }
         }
         RowLine { Text(str(R.string.night),Modifier.weight(1f)); Switch(ui.data.night,{vm.settings(ui.data.copy(night=it))}) }
         RowLine { Text(str(R.string.sound),Modifier.weight(1f)); Switch(ui.data.sound,{vm.settings(ui.data.copy(sound=it))}) }
+        Action(R.string.notifications, quiet = true) {
+            activity?.startActivity(android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, activity.packageName))
+        }
         Hint(str(R.string.battery))
         Action(R.string.settings,quiet=true){
             activity?.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,android.net.Uri.parse("package:"+activity.packageName)))
@@ -169,5 +191,79 @@ fun Profile(ui: Ui, vm: Dispatch, open: (Page) -> Unit) {
             Text(str(R.string.logout), color = palette.error)
         }
         if (exit && ui.offer==null) Confirm(R.string.leave, { exit = false }) { vm.logout() }
+    }
+}
+
+@Composable
+fun Support(vm: Dispatch, back: () -> Unit) {
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    val scope = rememberCoroutineScope()
+    val list = rememberLazyListState()
+    var chat by remember { mutableStateOf<Conversation?>(null) }
+    var draft by rememberSaveable { mutableStateOf("") }
+    var sending by remember { mutableStateOf(false) }
+    var revision by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            while (isActive) {
+                if (!sending) {
+                    val before = revision
+                    val response = vm.conversation()
+                    if (response != null && before == revision) chat = response
+                }
+                delay(5000)
+            }
+        }
+    }
+    val messages = chat?.messages.orEmpty().distinctBy { it.id }
+    LaunchedEffect(messages.lastOrNull()?.id) {
+        if (messages.isNotEmpty()) list.animateScrollToItem(messages.lastIndex)
+    }
+    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        RowLine {
+            IconButton(back) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, str(R.string.back)) }
+            Section(str(R.string.support))
+        }
+        Hint(str(when (chat?.status) {
+            "HUMAN" -> R.string.human
+            "NEEDS_HUMAN" -> R.string.waiting
+            else -> R.string.support_intro
+        }))
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list,
+            verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Bottom)) {
+            items(messages, key = { it.id }) { message ->
+                val mine = message.author == "CUSTOMER" || message.author == "COURIER"
+                Row(Modifier.fillMaxWidth().animateItem(), horizontalArrangement =
+                    if (mine) Arrangement.End else Arrangement.Start) {
+                    Surface(
+                        modifier = Modifier.widthIn(max = 280.dp),
+                        shape = RoundedCornerShape(20.dp),
+                        color = if (mine) palette.primaryContainer else palette.surfaceContainer,
+                    ) { Text(message.text, Modifier.padding(14.dp)) }
+                }
+            }
+        }
+        OutlinedTextField(
+            draft, { draft = it.take(1000) }, Modifier.fillMaxWidth(),
+            enabled = !sending, maxLines = 4, label = { Text(str(R.string.message)) },
+            shape = RoundedCornerShape(20.dp),
+            trailingIcon = {
+                IconButton(enabled = draft.isNotBlank() && !sending, onClick = {
+                    if (!sending) {
+                        sending = true
+                        revision++
+                        scope.launch {
+                            try {
+                                vm.message(draft)?.let { chat = it; draft = "" }
+                            } finally { sending = false }
+                        }
+                    }
+                }) {
+                    if (sending) CircularProgressIndicator(Modifier.size(20.dp))
+                    else Icon(Icons.AutoMirrored.Outlined.Send, str(R.string.send))
+                }
+            },
+        )
     }
 }

@@ -143,7 +143,9 @@
     <string name="rationale">Allow precise location for tracking and order alerts with the screen off? GPS is required to go online.</string>
     <string name="tracking">Online · Sharing location</string>
     <string name="incoming">New delivery</string>
-    <string name="collect_cash">Collect %1$s cash</string>
+    <string name="collect_cash">Collect %1$s in cash from the customer</string>
+    <string name="order_earnings">Your earnings · %1$s</string>
+    <string name="processing_action">Sending…</string>
     <string name="take">Accept</string>
     <string name="decline">Decline</string>
     <string name="none">No deliveries yet</string>
@@ -186,7 +188,7 @@
     <string name="stats_completed">Delivered: %1$d</string>
     <string name="stats_average">Average per delivery</string>
     <string name="stats_money">Earnings</string>
-    <string name="stats_note">Estimated from fees for completed deliveries. Days follow Astana time.</string>
+    <string name="stats_note">New orders earn 500 ₸ plus 100 ₸ per straight-line km. Only completed deliveries count, in Astana time.</string>
     <string name="stats_tap">Tap a bar to select a day.</string>
     <string name="stats_swipe">Swipe the chart and tap a bar to explore other days.</string>
     <string name="stats_failed">Could not update statistics.</string>
@@ -201,4 +203,10 @@
     <string name="photo_unreadable">The photo could not be read.</string>
     <string name="photo_missing">No order is visible in the photo.</string>
     <string name="photo_timeout">Upload or verification timed out.</string>
+    <string name="transport">Vehicle</string>
+    <string name="notifications">Notification settings</string>
+    <string name="assigned_delivery">Delivery assigned</string>
+    <string name="ready_pickup">Ready for pickup</string>
+    <string name="support_intro">Message an administrator</string>
+    <string name="notifications_off">Notifications disabled</string>
 </resources>

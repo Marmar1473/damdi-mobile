@@ -130,8 +130,10 @@ internal fun MapWithSheet(
                 .anchoredDraggable(state,Orientation.Vertical)){
                 // Keep the timeline measured so a drag does not create the screen on its first frame.
                 Column(Modifier.fillMaxSize().then(if(open)Modifier else Modifier.clearAndSetSemantics{})
-                    .graphicsLayer{alpha=(progress()*2).coerceAtMost(1f)}
-                    .safeDrawingPadding()){
+    			.graphicsLayer{alpha=(progress()*2).coerceAtMost(1f)}
+			.windowInsetsPadding(
+		        WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+   		 )){
                     DeliveryBar(order,minutes,late,::collapse)
                     Notice(ui,vm)
                     Delivery(localized,ui,vm,menu?.restaurant?.phone)
@@ -171,8 +173,10 @@ private fun Collapsed(o:Order,road:Road?,late:Boolean,modifier:Modifier){
                 Text((if(late)str(R.string.overdue)+" · " else "")+route,style=DeliveryType.caption,
                     color=if(late)ink else palette.onSurfaceVariant)
             }
-            if(o.paymentStatus=="PAY_ON_DELIVERY")Surface(shape=Tile,color=palette.primaryContainer){
-                Text(money(o.totalMinor),Modifier.padding(horizontal=10.dp,vertical=6.dp),style=DeliveryType.number)
+            o.courierEarningsMinor?.let { earnings ->
+                Surface(shape=Tile,color=palette.primaryContainer){
+                    Text("+"+money(earnings),Modifier.padding(horizontal=10.dp,vertical=6.dp),style=DeliveryType.number)
+                }
             }
         }
     }

@@ -143,7 +143,9 @@
     <string name="rationale">Разрешить точное местоположение для отслеживания и уведомления о заказах при выключенном экране? Без GPS выйти на линию нельзя.</string>
     <string name="tracking">На линии · Передаём геопозицию</string>
     <string name="incoming">Новый заказ</string>
-    <string name="collect_cash">Получите наличными %1$s</string>
+    <string name="collect_cash">Взять у клиента наличными %1$s</string>
+    <string name="order_earnings">Ваш заработок · %1$s</string>
+    <string name="processing_action">Отправляем…</string>
     <string name="take">Принять</string>
     <string name="decline">Отклонить</string>
     <string name="none">Пока нет доставок</string>
@@ -186,7 +188,7 @@
     <string name="stats_completed">Доставлено: %1$d</string>
     <string name="stats_average">За доставку в среднем</string>
     <string name="stats_money">Заработок</string>
-    <string name="stats_note">Расчёт по стоимости завершённых доставок. Дни считаются по времени Астаны.</string>
+    <string name="stats_note">Новые заказы — 500 ₸ + 100 ₸ за км по прямой. Учитываются завершённые доставки по времени Астаны.</string>
     <string name="stats_tap">Нажмите на столбец, чтобы выбрать день.</string>
     <string name="stats_swipe">Листайте график и нажимайте на столбцы, чтобы посмотреть другие дни.</string>
     <string name="stats_failed">Не удалось обновить статистику.</string>
@@ -201,4 +203,10 @@
     <string name="photo_unreadable">Не удалось прочитать фото.</string>
     <string name="photo_missing">На фото не видно заказа.</string>
     <string name="photo_timeout">Время загрузки или проверки истекло.</string>
+    <string name="transport">Транспорт</string>
+    <string name="notifications">Настройки уведомлений</string>
+    <string name="assigned_delivery">Назначена доставка</string>
+    <string name="ready_pickup">Заказ готов к выдаче</string>
+    <string name="support_intro">Напишите администратору</string>
+    <string name="notifications_off">Уведомления отключены</string>
 </resources>

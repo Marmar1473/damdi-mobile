@@ -68,7 +68,7 @@ fun RouteLabel(r:Road){
 }
 
 @Composable
-fun Home(ui:Ui,vm:Dispatch,dark:Boolean,granted:Boolean,selected:String?,navigation:@Composable ()->Unit,toggle:()->Unit){
+fun Home(ui:Ui,vm:Dispatch,dark:Boolean,granted:Boolean,selected:String?,navigation:@Composable ()->Unit,muted:Boolean,toggle:()->Unit){
     val order=ui.active.find{it.id==selected}?:ui.active.firstOrNull()
     val f=ui.fix?:ui.me?.location
     val picked=order?.status=="PICKED_UP"
@@ -109,6 +109,13 @@ fun Home(ui:Ui,vm:Dispatch,dark:Boolean,granted:Boolean,selected:String?,navigat
                     }
                     Switch(ui.online,onCheckedChange={toggle()},
                         enabled=!ui.busy && (!granted || !ui.online || ui.active.isEmpty()))
+                }
+                if (muted && ui.online) {
+                    val context = androidx.compose.ui.platform.LocalContext.current
+                    TextButton(onClick = {
+                        context.startActivity(android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                            .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName))
+                    }) { Text(str(R.string.notifications_off), color = palette.error) }
                 }
                 if(expanded){
                     Hint(str(when{
