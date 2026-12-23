@@ -124,6 +124,16 @@ class MainActivity : AppCompatActivity() {
             }
         }
     }
+
+    // The manifest handles locale changes here, so switching the language redraws the text
+    // without recreating the activity (that showed the empty window for a moment).
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        vm.selectLanguage(newConfig.locales[0].language)
+        // Before Android 13 AppCompat changes the language itself and tells only the activity.
+        if (android.os.Build.VERSION.SDK_INT < 33)
+            window.peekDecorView()?.dispatchConfigurationChanged(newConfig)
+    }
 }
 
 @Composable
