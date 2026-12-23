@@ -138,7 +138,20 @@ fun Details(
         }
         live?.proof?.let {
             Strong(str(R.string.proof))
-            Picture(it.id, it.downloadUrl, "", Modifier.fillMaxWidth().height(224.dp))
+            var fullscreen by rememberSaveable(it.id) { mutableStateOf(false) }
+            Picture(it.id, it.downloadUrl, "", Modifier.fillMaxWidth().height(224.dp)
+                .clickable { fullscreen = true })
+            if (fullscreen) androidx.compose.ui.window.Dialog(
+                onDismissRequest = { fullscreen = false },
+                properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+            ) {
+                Box(Modifier.fillMaxSize().background(palette.scrim)) {
+                    Picture(it.id, it.downloadUrl, "", Modifier.fillMaxSize(), androidx.compose.ui.layout.ContentScale.Fit)
+                    FilledIconButton({ fullscreen = false }, Modifier.align(Alignment.TopEnd).padding(12.dp)) {
+                        Icon(Icons.Outlined.Close, str(R.string.back))
+                    }
+                }
+            }
         }
         if (review != null) Action(R.string.rate) { rating = true }
         Panel(Modifier.animateContentSize()) {

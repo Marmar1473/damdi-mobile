@@ -107,7 +107,9 @@ fun Checkout(ui: Ui, vm: CustomerModel) {
     var entrance by rememberSaveable { mutableStateOf(a?.entrance.orEmpty()) }
     var floor by rememberSaveable { mutableStateOf(a?.floor.orEmpty()) }
     var intercom by rememberSaveable { mutableStateOf(a?.intercom.orEmpty()) }
-    var phone by rememberSaveable { mutableStateOf(ui.user?.phone.orEmpty()) }
+    var phone by rememberSaveable {
+        mutableStateOf(prior?.contactPhone ?: ui.data.checkoutPhone ?: ui.user?.phone ?: last?.contactPhone.orEmpty())
+    }
     var comment by rememberSaveable { mutableStateOf("") }
     var card by rememberSaveable { mutableStateOf(false) }
     var lat by rememberSaveable { mutableDoubleStateOf(last?.dropoffLat ?: 51.145) }

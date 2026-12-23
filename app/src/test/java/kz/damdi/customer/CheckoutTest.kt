@@ -56,6 +56,9 @@ class CheckoutTest {
         )
     var stored = Snapshot(shops = listOf(shop), menus = mapOf("r" to menu), basket = basket)
     val keys = mutableListOf<String>()
+    val user = User("user", "a@example.org", "CUSTOMER", "A")
+    var unauthorizedOrders = false
+    var unauthorizedProfile = false
     var conflict = false
     val languages = mutableListOf<String>()
     val api =
@@ -64,6 +67,12 @@ class CheckoutTest {
             method,
             args ->
             when (method.name) {
+                "me" -> if (unauthorizedProfile)
+                    throw HttpException(Response.error<Any>(401, "{}".toResponseBody()))
+                else user
+                "orders" -> if (unauthorizedOrders)
+                    throw HttpException(Response.error<Any>(401, "{}".toResponseBody()))
+                else emptyList<Order>()
                 "restaurants" -> {
                     languages.add(args[0] as String)
                     listOf(shop)
@@ -172,6 +181,28 @@ class CheckoutTest {
         )
         assertEquals(basket, basket.change(shop.copy(openNow = false), dish, 1))
         assertTrue(basket.change(shop, dish, -1).rows.isEmpty())
+    }
+
+    @Test
+    fun onlyConfirmedSessionExpirySignsOut() = runTest {
+        stored = stored.copy(session = Session("test", user), owner = user.id)
+        val model = vm()
+        unauthorizedOrders = true
+        model.refresh(Page(Screen.Orders))
+        assertEquals("test", model.state.value.data.session?.token)
+        unauthorizedProfile = true
+        model.refresh(Page(Screen.Orders))
+        assertNull(model.state.value.data.session)
+        assertTrue(model.state.value.login)
+    }
+
+    @Test
+    fun checkoutPhonePersistsUntilExplicitLogout() {
+        vm().place(p)
+        val restored = vm()
+        assertEquals("12345", restored.state.value.data.checkoutPhone)
+        restored.logout()
+        assertNull(stored.checkoutPhone)
     }
 
     @Test

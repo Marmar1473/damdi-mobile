@@ -230,8 +230,6 @@ fun MenuScreen(
     ui: Ui,
     vm: CustomerModel,
     page: Page,
-    open: (Page) -> Unit,
-    back: () -> Unit,
     shared: Shared,
 ) {
     val m = ui.data.menus[page.id]
@@ -242,29 +240,26 @@ fun MenuScreen(
     }
     val state = rememberLazyListState()
     val scope = rememberCoroutineScope()
-    if (page.screen == Screen.Dish) {
-        val d = m?.dishes?.find { it.id == page.dish }
-        Box(
-            Modifier.fillMaxSize().background(palette.scrim.copy(.2f)).clickable(onClick = back),
-            contentAlignment = Alignment.BottomCenter,
+    var selected by rememberSaveable(page.id) { mutableStateOf<String?>(null) }
+    val selectedDish = m?.dishes?.find { it.id == selected }
+    if (selectedDish != null) {
+        ModalBottomSheet(
+            onDismissRequest = { selected = null },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = palette.surface,
         ) {
-            Surface(shape = Tile, modifier = Modifier.clickable(enabled = false) {}) {
-                Stack {
-                    if (d == null) Hint(str(R.string.missing))
-                    else {
-                        Picture(d.id, d.imageUrl, "", shared(d.id).fillMaxWidth().height(240.dp))
-                        Title(d.name)
-                        DishInfo(d)
-                        Strong(money(d.priceMinor))
-                        Step(ui, vm, r, d)
-                    }
-                }
+            Stack {
+                Picture(selectedDish.id, selectedDish.imageUrl, "", Modifier.fillMaxWidth().height(240.dp))
+                Title(selectedDish.name)
+                DishInfo(selectedDish)
+                Strong(money(selectedDish.priceMinor))
+                Step(ui, vm, r, selectedDish)
+                Spacer(Modifier.height(12.dp))
             }
         }
-        return
     }
     LazyColumn(
-        Modifier.fillMaxSize(),
+        Modifier.fillMaxSize().blur(if (selectedDish == null) 0.dp else 12.dp),
         state,
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -316,7 +311,7 @@ fun MenuScreen(
             m.categories.forEach { c ->
                 item(c.id, "category") { Title(c.name) }
                 items(c.items, key = { it.id }, contentType = { "dish" }) { d ->
-                    Panel(Modifier.animateItem(), { open(Page(Screen.Dish, r.id, d.id)) }) {
+                    Panel(Modifier.animateItem(), { selected = d.id }) {
                         RowLine {
                             Picture(d.id, d.imageUrl, "", shared(d.id).size(104.dp))
                             Column(Modifier.weight(1f)) {

@@ -14,7 +14,6 @@ import retrofit2.HttpException
 enum class Screen {
     Home,
     Menu,
-    Dish,
     Cart,
     Checkout,
     Orders,
@@ -30,7 +29,6 @@ enum class Screen {
 data class Page(
     val screen: Screen,
     val id: String = "",
-    val dish: String = "",
     val rate: Boolean = false,
 )
 
@@ -127,7 +125,9 @@ class CustomerModel @Inject constructor(private val store: CustomerStore) : View
         val same = ui.data.owner == null || ui.data.owner == s.user.id
         val data = if (same) ui.data else Snapshot(theme = ui.data.theme, catalogueLanguage = language)
         if (!same) ui = Ui(ready = true, navigationEpoch = ui.navigationEpoch + 1)
-        update(data.copy(session = s, owner = s.user.id))
+        val profileChanged = data.session?.user?.phone != s.user.phone && data.session != null
+        update(data.copy(session = s, owner = s.user.id,
+            checkoutPhone = if (profileChanged) null else data.checkoutPhone))
         ui = ui.copy(login = false)
     }
 
@@ -162,6 +162,7 @@ class CustomerModel @Inject constructor(private val store: CustomerStore) : View
 
     private suspend fun request(login: Boolean = false, block: suspend () -> Unit): Boolean {
         if (ui.until > System.currentTimeMillis()) return false
+        val originalToken = ui.data.session?.token
         try {
             block()
             return true
@@ -181,8 +182,21 @@ class CustomerModel @Inject constructor(private val store: CustomerStore) : View
                     401 ->
                         if (login) R.string.wrong
                         else {
-                            logout(true)
-                            R.string.expired
+                            if (originalToken == null || ui.data.session?.token != originalToken) return false
+                            // A failed downstream request need not mean the identity has expired.
+                            val rejected = try {
+                                api.me()
+                                false
+                            } catch (cancel: CancellationException) {
+                                throw cancel
+                            } catch (failure: Exception) {
+                                (failure as? HttpException)?.code() == 401
+                            }
+                            if (ui.data.session?.token != originalToken) return false
+                            if (rejected) {
+                                logout(true)
+                                R.string.expired
+                            } else R.string.server
                         }
                     403 -> R.string.blocked
                     404 -> R.string.missing
@@ -289,8 +303,7 @@ class CustomerModel @Inject constructor(private val store: CustomerStore) : View
                     val shops = api.restaurants(lang).sortedByDescending { it.open }
                     if (lang == language) update(ui.data.copy(shops = shops))
                 }
-                Screen.Menu,
-                Screen.Dish -> menu(page.id)
+                Screen.Menu -> menu(page.id)
                 Screen.Cart -> ui.basket.restaurant?.let { menu(it.id) }
                 Screen.Orders,
                 Screen.Checkout -> {
@@ -444,7 +457,7 @@ class CustomerModel @Inject constructor(private val store: CustomerStore) : View
 
     fun place(p: Purchase) = act {
         val attempt = ui.data.attempt ?: Attempt(p)
-        ui = ui.copy(data = ui.data.copy(attempt = attempt))
+        ui = ui.copy(data = ui.data.copy(attempt = attempt, checkoutPhone = attempt.purchase.contactPhone.trim()))
         persist()
         try {
             val o = api.buy(attempt.key, attempt.purchase)

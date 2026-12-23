@@ -27,6 +27,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
+import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.res.stringResource as str
 import androidx.compose.ui.text.input.*
@@ -161,7 +162,7 @@ fun Tabs(ui: Ui, vm: CustomerModel) {
         val current = entry?.toRoute<Page>() ?: Page(roots[tab])
         val open: (Page) -> Unit = {
             vm.clear()
-            if (current != it) nav.navigate(it)
+            if (current != it && nav.currentBackStackEntry?.toRoute<Page>() != it) nav.navigate(it)
         }
         val back: () -> Unit = {
             vm.clear()
@@ -178,7 +179,7 @@ fun Tabs(ui: Ui, vm: CustomerModel) {
                 open(Page(Screen.Detail, id))
             }
         }
-        val showBar = current.screen !in listOf(Screen.Checkout, Screen.Dish, Screen.Support)
+        val showBar = current.screen !in listOf(Screen.Checkout, Screen.Support)
         Column(
             Modifier.fillMaxSize().then(if (showBar) Modifier else Modifier.navigationBarsPadding())
         ) {
@@ -298,7 +299,14 @@ fun Tabs(ui: Ui, vm: CustomerModel) {
                                 refreshing = true
                                 vm.retry()
                             },
-                            Modifier.fillMaxSize(),
+                            Modifier.fillMaxSize().then(
+                                if (entry?.id == e.id) Modifier
+                                else Modifier.pointerInput(e.id) {
+                                    awaitPointerEventScope {
+                                        while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+                                    }
+                                }
+                            ),
                         ) {
                             if (emptyError && current == page) {
                                 Column(
@@ -318,8 +326,7 @@ fun Tabs(ui: Ui, vm: CustomerModel) {
                             } else
                                 when (screen) {
                                     Screen.Home -> Home(ui, vm, open, shared)
-                                    Screen.Menu,
-                                    Screen.Dish -> MenuScreen(ui, vm, page, open, back, shared)
+                                    Screen.Menu -> MenuScreen(ui, vm, page, shared)
                                     Screen.Cart ->
                                         Cart(ui, vm, open) {
                                             tab = 0

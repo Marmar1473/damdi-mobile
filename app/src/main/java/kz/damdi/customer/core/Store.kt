@@ -67,6 +67,7 @@ data class Snapshot(
     val theme: Int = 0,
     val dismissed: Set<String> = emptySet(),
     val seen: String? = null,
+    val checkoutPhone: String? = null,
     val catalogueLanguage: String = "ru",
 ) {
     fun sanitized() =
@@ -181,7 +182,26 @@ class Store @Inject constructor(@ApplicationContext private val context: Context
                             .newBuilder()
                             .header("X-Request-Id", UUID.randomUUID().toString())
                     token()?.let { req.header("Authorization", "Bearer $it") }
-                    chain.proceed(req.build())
+                    val request = req.build()
+                    // Retry a transient gateway failure once, only for reads.
+                    if (request.method != "GET") return@addInterceptor chain.proceed(request)
+                    try {
+                        val response = chain.proceed(request)
+                        if (response.code !in 502..504 || response.header("Retry-After") != null)
+                            return@addInterceptor response
+                        response.close()
+                    } catch (e: java.io.IOException) {
+                        if (chain.call().isCanceled() || e is javax.net.ssl.SSLException ||
+                            e is java.io.InterruptedIOException) throw e
+                    }
+                    try {
+                        Thread.sleep(800)
+                    } catch (e: InterruptedException) {
+                        Thread.currentThread().interrupt()
+                        throw java.io.InterruptedIOException("Retry interrupted")
+                    }
+                    if (chain.call().isCanceled()) throw java.io.IOException("Canceled")
+                    chain.proceed(request)
                 }
                 .build()
         return Retrofit.Builder()

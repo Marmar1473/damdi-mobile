@@ -346,17 +346,19 @@ private fun Modifier.autofillBounds(node: AutofillNode, service: Autofill?, enab
             }
 
 @Composable
-fun Picture(id: String, url: String?, letter: String, modifier: Modifier = Modifier) {
+fun Picture(id: String, url: String?, letter: String, modifier: Modifier = Modifier, scale: ContentScale = ContentScale.Crop) {
     val context = LocalContext.current
     val request =
         remember(id, url, context) {
             val link =
                 url?.let { BuildConfig.API.toHttpUrl().resolve(it) }
                     ?.takeIf { it.isHttps || BuildConfig.DEBUG }
+            // S3 signatures rotate while the actual object path stays stable.
+            val cacheKey = link?.newBuilder()?.query(null)?.build()?.toString() ?: "missing:$id"
             ImageRequest.Builder(context)
                 .data(link?.toString() ?: id)
-                .memoryCacheKey(id)
-                .diskCacheKey(id)
+                .memoryCacheKey(cacheKey)
+                .diskCacheKey(cacheKey)
                 .crossfade(Motion.quick)
                 .build()
         }
@@ -368,7 +370,7 @@ fun Picture(id: String, url: String?, letter: String, modifier: Modifier = Modif
     ) {
         if (letter.isBlank()) Icon(Icons.Outlined.Restaurant, null, tint = palette.onSurfaceVariant)
         else Title(letter.take(1))
-        AsyncImage(request, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+        AsyncImage(request, null, Modifier.matchParentSize(), contentScale = scale)
     }
 }
 
