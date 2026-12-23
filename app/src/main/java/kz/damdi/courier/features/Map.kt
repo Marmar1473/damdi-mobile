@@ -125,7 +125,7 @@ fun Home(ui:Ui,vm:Dispatch,dark:Boolean,granted:Boolean,selected:String?,navigat
         Column(Modifier.align(Alignment.TopCenter).onSizeChanged{top=it.height}.padding(top=8.dp),
             horizontalAlignment=Alignment.CenterHorizontally){
             Notice(ui,vm)
-            Surface(shape=Tile,shadowElevation=3.dp){
+            Surface(shape=Tile,shadowElevation=2.dp){
             Column(Modifier.padding(horizontal=12.dp)){
                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
                     Row(Modifier.clickable{expanded=!expanded}.heightIn(min=48.dp),
@@ -168,7 +168,8 @@ fun Home(ui:Ui,vm:Dispatch,dark:Boolean,granted:Boolean,selected:String?,navigat
                     locating = true
                 } else expanded=true
             },modifier=Modifier.align(Alignment.End).padding(8.dp),
-                shape=CircleShape,containerColor=palette.surface){
+                shape=Tile,containerColor=palette.surface,
+                elevation=FloatingActionButtonDefaults.elevation(2.dp,2.dp,2.dp,2.dp)){
                 Icon(Icons.Outlined.MyLocation,str(R.string.location),tint=if(follow)palette.primary else palette.onSurface)
             }
             Surface(Modifier.fillMaxWidth().onSizeChanged{credit=it.height}){

@@ -28,7 +28,6 @@ import kz.damdi.courier.core.*
 
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.input.nestedscroll.*
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.material.icons.Icons
@@ -39,13 +38,13 @@ internal enum class Stop { COLLAPSED, EXPANDED }
 internal fun sheetStart(savedId:String, currentId:String?, saved:Stop) =
     if(savedId==currentId)saved else Stop.COLLAPSED
 
-internal val danger=Color(0xffc2412d)
+internal val danger=Color(0xffb3321c)
 internal object DeliveryType {
-    val step @Composable get()=MaterialTheme.typography.titleLarge.copy(fontWeight=FontWeight.SemiBold)
-    val node @Composable get()=MaterialTheme.typography.titleMedium.copy(fontWeight=FontWeight.SemiBold)
+    val step @Composable get()=MaterialTheme.typography.titleLarge
+    val node @Composable get()=MaterialTheme.typography.titleMedium
     val body @Composable get()=MaterialTheme.typography.bodyLarge
     val caption @Composable get()=MaterialTheme.typography.labelMedium
-    val number @Composable get()=MaterialTheme.typography.titleMedium.copy(fontWeight=FontWeight.Bold,fontFeatureSettings="tnum")
+    val number @Composable get()=MaterialTheme.typography.titleMedium.copy(fontFeatureSettings="tnum")
 }
 internal fun step(status:String)=when(status){
     "READY"->R.string.pickup
@@ -122,10 +121,10 @@ internal fun MapWithSheet(
             val surface=palette.surface
             Box(Modifier.fillMaxSize().offset{IntOffset(0,state.requireOffset().roundToInt())}
                 .graphicsLayer{
-                    val radius=24.dp*(1-progress())
+                    val radius=16.dp*(1-progress())
                     shape=RoundedCornerShape(topStart=radius,topEnd=radius)
                     clip=true
-                    shadowElevation=6.dp.toPx()*(1-progress())
+                    shadowElevation=2.dp.toPx()*(1-progress())
                 }.background(surface).nestedScroll(nested)
                 .anchoredDraggable(state,Orientation.Vertical)){
                 // Keep the timeline measured so a drag does not create the screen on its first frame.
@@ -135,6 +134,7 @@ internal fun MapWithSheet(
 		        WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
    		 )){
                     DeliveryBar(order,minutes,late,::collapse)
+                    HorizontalDivider()
                     Notice(ui,vm)
                     Delivery(localized,ui,vm,menu?.restaurant?.phone)
                 }
@@ -160,9 +160,9 @@ private fun Collapsed(o:Order,road:Road?,late:Boolean,modifier:Modifier){
     val ink=if(late)Color.White else palette.onSurface
     Column(modifier.background(if(late)danger else palette.surface)
         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-        .padding(horizontal=18.dp).padding(bottom=14.dp)){
-        Box(Modifier.align(Alignment.CenterHorizontally).padding(vertical=10.dp).size(42.dp,4.dp)
-            .background(ink.copy(alpha=.4f),RoundedCornerShape(2.dp)))
+        .padding(horizontal=16.dp).padding(bottom=14.dp)){
+        Box(Modifier.align(Alignment.CenterHorizontally).padding(vertical=10.dp).size(36.dp,4.dp)
+            .background(ink.copy(alpha=.25f),RoundedCornerShape(2.dp)))
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
             Column(Modifier.weight(1f)){
                 Text(str(step(o.status))+" · "+o.restaurantName,style=DeliveryType.node,color=ink,
@@ -174,9 +174,7 @@ private fun Collapsed(o:Order,road:Road?,late:Boolean,modifier:Modifier){
                     color=if(late)ink else palette.onSurfaceVariant)
             }
             o.courierEarningsMinor?.let { earnings ->
-                Surface(shape=Tile,color=palette.primaryContainer){
-                    Text("+"+money(earnings),Modifier.padding(horizontal=10.dp,vertical=6.dp),style=DeliveryType.number)
-                }
+                Text("+"+money(earnings),style=DeliveryType.number,color=if(late)ink else palette.primary)
             }
         }
     }
@@ -190,11 +188,11 @@ private fun DeliveryBar(o:Order,minutes:Int,late:Boolean,collapse:()->Unit){
         infiniteRepeatable(tween(Motion.glide*2),RepeatMode.Reverse),label="time") else null
     Row(Modifier.fillMaxWidth().padding(end=12.dp,top=8.dp,bottom=8.dp),verticalAlignment=Alignment.CenterVertically){
         IconButton(collapse){Icon(Icons.Outlined.KeyboardArrowDown,str(R.string.back))}
-        FlowRow(Modifier.weight(1f),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+        FlowRow(Modifier.weight(1f),horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(2.dp)){
             Text(str(step(o.status)),Modifier.align(Alignment.CenterVertically),style=DeliveryType.step)
-            Surface(shape=Tile,color=if(late)danger else palette.surfaceContainer,
-                contentColor=if(late)Color.White else palette.onSurface){
-                Row(Modifier.padding(horizontal=10.dp,vertical=6.dp).graphicsLayer{alpha=pulse?.value?:1f},
+            Surface(color=Color.Transparent,
+                contentColor=if(late)palette.error else palette.onSurfaceVariant){
+                Row(Modifier.padding(vertical=6.dp).graphicsLayer{alpha=pulse?.value?:1f},
                     verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
                     val duration=if(onWay)LATE_MINUTES else o.prepMinutes
                     if(duration>0)CircularProgressIndicator(progress={min(1f,minutes.toFloat()/duration)},

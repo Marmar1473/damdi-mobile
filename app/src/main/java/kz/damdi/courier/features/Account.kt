@@ -124,12 +124,17 @@ fun Profile(ui: Ui, vm: Dispatch, open: (Page) -> Unit) {
     var exit by remember { mutableStateOf(false) }
     val activity = LocalContext.current as? AppCompatActivity
     Stack {
-        Title(u.fullName)
-        Hint(u.email)
-        u.phone?.let { Hint(it) }
-        Action(R.string.support) { open(Page(Screen.Support)) }
-        Action(R.string.change,quiet=true){open(Page(Screen.Password))}
-        Section(str(R.string.language))
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Title(u.fullName)
+            Hint(u.email)
+            u.phone?.let { Hint(it) }
+        }
+        Column {
+            HorizontalDivider()
+            MenuRow(R.string.support) { open(Page(Screen.Support)) }
+            MenuRow(R.string.change) { open(Page(Screen.Password)) }
+        }
+        Caption(str(R.string.language))
         val languages = listOf("ru", "en", "kk").map(Locale::forLanguageTag)
         val current = LocalConfiguration.current.locales[0].language
         Choices(
@@ -140,7 +145,7 @@ fun Profile(ui: Ui, vm: Dispatch, open: (Page) -> Unit) {
             activity?.getPreferences(0)?.edit()?.putString("locale", code)?.apply()
             AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(code))
         }
-        Section(str(R.string.theme))
+        Caption(str(R.string.theme))
         Choices(
             listOf(str(R.string.system), str(R.string.light), str(R.string.dark)),
             ui.data.theme,
@@ -155,12 +160,12 @@ fun Profile(ui: Ui, vm: Dispatch, open: (Page) -> Unit) {
             Box {
                 Panel(click = { if (!ui.busy) expanded = true }) {
                     RowLine {
-                        Strong(str(R.string.transport), Modifier.weight(1f))
-                        Text(labels.getOrNull(selected) ?: vehicle)
-                        Icon(Icons.Outlined.ExpandMore, null)
+                        Text(str(R.string.transport), Modifier.weight(1f))
+                        Hint(labels.getOrNull(selected) ?: vehicle)
+                        Icon(Icons.Outlined.ExpandMore, null, tint = palette.onSurfaceVariant)
                     }
                 }
-                DropdownMenu(expanded, { expanded = false }) {
+                DropdownMenu(expanded, { expanded = false }, containerColor = palette.surfaceContainerHigh) {
                     vehicles.forEachIndexed { index, type ->
                         DropdownMenuItem(
                             text = { Text(labels[index]) },
@@ -173,21 +178,18 @@ fun Profile(ui: Ui, vm: Dispatch, open: (Page) -> Unit) {
         }
         RowLine { Text(str(R.string.night),Modifier.weight(1f)); Switch(ui.data.night,{vm.settings(ui.data.copy(night=it))}) }
         RowLine { Text(str(R.string.sound),Modifier.weight(1f)); Switch(ui.data.sound,{vm.settings(ui.data.copy(sound=it))}) }
-        Action(R.string.notifications, quiet = true) {
+        HorizontalDivider()
+        MenuRow(R.string.notifications) {
             activity?.startActivity(android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                 .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, activity.packageName))
         }
         Hint(str(R.string.battery))
-        Action(R.string.settings,quiet=true){
+        MenuRow(R.string.settings){
             activity?.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,android.net.Uri.parse("package:"+activity.packageName)))
         }
-        Section(str(R.string.about))
+        Caption(str(R.string.about))
         Hint("Dämdi · " + BuildConfig.VERSION_NAME)
-        OutlinedButton(
-            { exit = true },
-            Modifier.fillMaxWidth().heightIn(min = 52.dp),
-            border = BorderStroke(1.dp, palette.outlineVariant),
-        ) {
+        TextButton({ exit = true }, Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = Tile) {
             Text(str(R.string.logout), color = palette.error)
         }
         if (exit && ui.offer==null) Confirm(R.string.leave, { exit = false }) { vm.logout() }
@@ -238,16 +240,17 @@ fun Support(vm: Dispatch, back: () -> Unit) {
                     if (mine) Arrangement.End else Arrangement.Start) {
                     Surface(
                         modifier = Modifier.widthIn(max = 280.dp),
-                        shape = RoundedCornerShape(20.dp),
+                        shape = Tile,
                         color = if (mine) palette.primaryContainer else palette.surfaceContainer,
-                    ) { Text(message.text, Modifier.padding(14.dp)) }
+                    ) { Text(message.text, Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) }
                 }
             }
         }
         OutlinedTextField(
             draft, { draft = it.take(1000) }, Modifier.fillMaxWidth(),
             enabled = !sending, maxLines = 4, label = { Text(str(R.string.message)) },
-            shape = RoundedCornerShape(20.dp),
+            shape = Tile,
+            colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = line),
             trailingIcon = {
                 IconButton(enabled = draft.isNotBlank() && !sending, onClick = {
                     if (!sending) {

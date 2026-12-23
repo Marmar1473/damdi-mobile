@@ -47,3 +47,8 @@ No instrumentation run, live GPS or delivery flow tested in this pass.
 
 Debug APK (AWS gateway) and debug Android test APK assembled. All 15 JVM tests passed, including fresh GPS background presence and assignment notification transitions. The Android instrumentation suite was not run.
 After updating both backend services, verify profile vehicle persistence and direct support replies. Test offers, manual assignment and READY with screen locked, plus a blocked notification channel. Live device delivery and timing remain unverified.
+
+## 2026-12-23 · Restrained design
+
+Colors, Onest font, shapes and layout of every screen follow the web redesign. No change to networking, dispatch, tracking or strings.
+Not built: the editing environment had no Android SDK. Kotlin parsed cleanly, Compose calls were not type-checked. Run `./gradlew assembleDebug testDebugUnitTest`, then check light and dark themes, Kazakh at 150% and the pickup slider on a device.

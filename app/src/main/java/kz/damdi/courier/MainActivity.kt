@@ -108,8 +108,8 @@ fun Notice(ui: Ui, vm: Dispatch) {
     val error = ui.error ?: return
     Surface(
         color = palette.errorContainer,
-        shape = RoundedCornerShape(16.dp),
-        modifier = Modifier.padding(horizontal = 12.dp),
+        shape = Tile,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
         RowLine {
             Text(
@@ -161,7 +161,7 @@ fun Shell(ui:Ui,vm:Dispatch,dark:Boolean){
         }
         else activity.stopService(intent)
     }
-    Column(Modifier.fillMaxSize().then(if(ui.allowed)Modifier else Modifier.safeDrawingPadding()).then(if(ui.offer!=null)Modifier.blur(24.dp).clearAndSetSemantics{} else Modifier)){
+    Column(Modifier.fillMaxSize().then(if(ui.allowed)Modifier else Modifier.safeDrawingPadding()).then(if(ui.offer!=null)Modifier.clearAndSetSemantics{} else Modifier)){
         if(!ui.allowed && ui.offer==null)Notice(ui,vm)
         when {
             ui.user==null->Auth(ui,vm,Screen.Login){}
@@ -185,12 +185,22 @@ fun Shell(ui:Ui,vm:Dispatch,dark:Boolean){
                     if (page != null) page = null else tab = 0
                 }
                 val navigation: @Composable ()->Unit = {
-                    NavigationBar(containerColor=palette.surfaceContainer,tonalElevation=0.dp){
+                    Column{
+                    HorizontalDivider()
+                    NavigationBar(containerColor=palette.surface,tonalElevation=0.dp){
                         listOf(R.string.map,R.string.jobs,R.string.stats,R.string.profile).forEachIndexed{i,id->
                             NavigationBarItem(tab==i,{tab=i},icon={
                                 Icon(listOf(Icons.Outlined.Map,Icons.Outlined.LocalShipping,Icons.Outlined.BarChart,Icons.Outlined.Person)[i],null)
-                            },label={Text(str(id))})
+                            },label={Text(str(id),style=MaterialTheme.typography.labelSmall)},
+                            colors=NavigationBarItemDefaults.colors(
+                                selectedIconColor=palette.onSurface,
+                                selectedTextColor=palette.onSurface,
+                                indicatorColor=androidx.compose.ui.graphics.Color.Transparent,
+                                unselectedIconColor=palette.onSurfaceVariant,
+                                unselectedTextColor=palette.onSurfaceVariant,
+                            ))
                         }
+                    }
                     }
                 }
                 holder.SaveableStateProvider(tab){
@@ -229,8 +239,6 @@ fun Shell(ui:Ui,vm:Dispatch,dark:Boolean){
             activity.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             onDispose{activity.setTurnScreenOn(false);activity.window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)}
         }
-        val pulse=rememberInfiniteTransition(label="offer")
-        val scale by pulse.animateFloat(1f,1.065f,infiniteRepeatable(tween(Motion.glide),RepeatMode.Reverse),label="timer")
         val initial=remember{offer.secondsLeft.coerceAtLeast(1)}
         var shown by remember{mutableStateOf(false)}
         var now by remember{mutableLongStateOf(android.os.SystemClock.elapsedRealtime())}
@@ -247,21 +255,40 @@ fun Shell(ui:Ui,vm:Dispatch,dark:Boolean){
                 delay(100)
             }
         }
-        Surface(Modifier.fillMaxSize(),color=palette.surface.copy(alpha=if(android.os.Build.VERSION.SDK_INT>=31).91f else 1f)){
-            AnimatedVisibility(shown,modifier=Modifier.safeDrawingPadding(),enter=fadeIn()+scaleIn(Motion.pop,.85f),exit=fadeOut(tween(Motion.quick))){
-                Stack{
+        Surface(Modifier.fillMaxSize(),color=palette.surface){
+            AnimatedVisibility(shown,modifier=Modifier.safeDrawingPadding(),enter=fadeIn(tween(Motion.quick)),exit=fadeOut(tween(Motion.quick))){
+                Column(Modifier.fillMaxSize()){
                     Notice(ui,vm)
-                    Title(str(R.string.incoming))
-                    Box(Modifier.size(108.dp).graphicsLayer{scaleX=scale;scaleY=scale}.align(Alignment.CenterHorizontally),contentAlignment=Alignment.Center){
-                        CircularProgressIndicator(progress={((ui.deadline-now)/1000f/initial).coerceIn(0f,1f)},modifier=Modifier.fillMaxSize(),strokeWidth=8.dp)
-                        Title(remaining(ui.deadline,now).toString())
+                    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
+                        verticalArrangement=Arrangement.spacedBy(16.dp)){
+                        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(16.dp)){
+                            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                                Title(str(R.string.incoming))
+                                Hint(str(R.string.km,offer.distanceKm))
+                            }
+                            Box(Modifier.size(64.dp),contentAlignment=Alignment.Center){
+                                CircularProgressIndicator(progress={((ui.deadline-now)/1000f/initial).coerceIn(0f,1f)},modifier=Modifier.fillMaxSize(),strokeWidth=4.dp,trackColor=palette.outlineVariant)
+                                Section(remaining(ui.deadline,now).toString())
+                            }
+                        }
+                        HorizontalDivider()
+                        Column(verticalArrangement=Arrangement.spacedBy(4.dp)){
+                            Caption(str(R.string.restaurant_node))
+                            Strong(offer.restaurantName)
+                            Text(offer.restaurantAddress)
+                        }
+                        Column(verticalArrangement=Arrangement.spacedBy(4.dp)){
+                            Caption(str(R.string.recipient))
+                            Strong(offer.dropoffAddress)
+                            estimate?.let{RouteLabel(it)}
+                        }
+                        HorizontalDivider()
+                        Strong(if(offer.cashToCollectMinor>0)str(R.string.collect_cash,money(offer.cashToCollectMinor)) else str(R.string.prepaid))
                     }
-                    Strong(offer.restaurantName+" · "+str(R.string.km,offer.distanceKm))
-                    Text(offer.restaurantAddress)
-                    Strong("→ "+offer.dropoffAddress)
-                    estimate?.let{RouteLabel(it)}
-                    Strong(if(offer.cashToCollectMinor>0)str(R.string.collect_cash,money(offer.cashToCollectMinor)) else str(R.string.prepaid))
-                    OfferActions(armed && now<ui.deadline,ui.busy){vm.answer(offer,it)}
+                    HorizontalDivider()
+                    Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                        OfferActions(armed && now<ui.deadline,ui.busy){vm.answer(offer,it)}
+                    }
                 }
             }
         }
@@ -291,24 +318,28 @@ fun Deliveries(ui:Ui,vm:Dispatch){
     val scope=rememberCoroutineScope()
     PullToRefreshBox(refreshing,{scope.launch{refreshing=true;vm.refresh();refreshing=false}}){
         Loading(ui.data.history==null && ui.active.isEmpty() && ui.error==null){
-            LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-                item{Title(str(R.string.active))}
-                if(ui.active.isEmpty())item{Hint(str(R.string.none))}
-                items(ui.active,key={it.id}){o->Panel(click={vm.open(o.id)}){Summary(summaryOrder(o))}}
+            // Rows run edge to edge so that the touch highlight does too; text keeps the 16 dp margin.
+            val edge=Modifier.padding(horizontal=16.dp)
+            LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(vertical=16.dp)){
+                item{Box(edge){Title(str(R.string.active))}}
+                if(ui.active.isEmpty())item{Box(edge.padding(vertical=12.dp)){Hint(str(R.string.none))}}
+                items(ui.active,key={it.id}){o->Panel(inset=16.dp,click={vm.open(o.id)}){Summary(summaryOrder(o))}}
                 if(ui.online){
-                    item{Section(str(R.string.available))}
-                    items(ui.available,key={"open"+it.id}){o->Panel{
+                    item{Box(edge.padding(top=28.dp)){Section(str(R.string.available))}}
+                    items(ui.available,key={"open"+it.id}){o->Panel(inset=16.dp){
                         Summary(summaryOrder(o))
-                        Text("→ "+o.dropoffAddress)
+                        Caption(str(R.string.recipient))
+                        Text(o.dropoffAddress)
+                        Spacer(Modifier.height(4.dp))
                         Action(R.string.take,!ui.busy){vm.claim(o.id)}
                     }}
                 }
-                item{Section(str(R.string.history))}
-                if(ui.data.history.isNullOrEmpty())item{Hint(str(R.string.none))}
-                items(ui.data.history.orEmpty(),key={"past"+it.id}){o->Panel{
+                item{Box(edge.padding(top=28.dp)){Section(str(R.string.history))}}
+                if(ui.data.history.isNullOrEmpty())item{Box(edge.padding(vertical=12.dp)){Hint(str(R.string.none))}}
+                items(ui.data.history.orEmpty(),key={"past"+it.id}){o->Panel(inset=16.dp){
                     Strong(o.restaurantName)
-                    Hint(localTime(o.createdAt)+" · "+str(if(o.status=="DELIVERED")R.string.delivered else R.string.cancelled))
                     Text(o.dropoffAddress)
+                    Hint(localTime(o.createdAt)+" · "+str(if(o.status=="DELIVERED")R.string.delivered else R.string.cancelled))
                 }}
             }
         }

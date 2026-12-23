@@ -3,6 +3,7 @@ package kz.damdi.courier
 import android.content.Intent
 import androidx.compose.foundation.gestures.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.ui.Alignment
@@ -35,11 +36,8 @@ import kz.damdi.courier.core.*
 @Composable
 fun Summary(o:Order){
     val picked=o.status=="PICKED_UP"
-    Strong(str(when(o.status){
-        "PICKED_UP"->R.string.deliver
-        "READY"->R.string.pickup
-        else->R.string.go_pickup
-    })+" · "+o.restaurantName)
+    Text(str(step(o.status)),style=DeliveryType.caption,color=palette.primary)
+    Strong(o.restaurantName)
     if(o.status=="ACCEPTED" || o.status=="PREPARING")Hint(str(if(o.status=="ACCEPTED")R.string.accepted else R.string.preparing))
     Text(if(picked)o.dropoffAddress else o.restaurantAddress)
     if(o.paymentStatus=="PAY_ON_DELIVERY")Strong(str(R.string.collect_cash,money(o.totalMinor)))
@@ -70,32 +68,33 @@ fun ColumnScope.Delivery(o:Order,ui:Ui,vm:Dispatch,restaurantPhone:String?){
         preview=false
         failed=runCatching{camera.launch(FileProvider.getUriForFile(context,context.packageName+".proof",file))}.isFailure
     }
-    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(start=18.dp,end=18.dp,top=18.dp),
+    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement=Arrangement.spacedBy(16.dp)){
         Column{
             Node(o,true,restaurantPhone)
             Node(o,false)
         }
-        Surface(shape=Tile,color=palette.primaryContainer,modifier=Modifier.fillMaxWidth()){
-            Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
-                o.courierEarningsMinor?.let {
-                    Text(str(R.string.order_earnings,money(it)),style=DeliveryType.number)
-                }
+        Surface(shape=Tile,color=palette.surfaceContainer,modifier=Modifier.fillMaxWidth()){
+            Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
                 Text(if(o.paymentStatus=="PAY_ON_DELIVERY")str(R.string.collect_cash,money(o.totalMinor)) else str(R.string.paid),
-                    style=DeliveryType.body)
+                    style=DeliveryType.number)
+                o.courierEarningsMinor?.let {
+                    Text(str(R.string.order_earnings,money(it)),style=DeliveryType.body,color=palette.onSurfaceVariant)
+                }
             }
         }
-        Surface(shape=Tile,color=palette.surfaceContainer){
-            Column(Modifier.fillMaxWidth()){
-                Row(Modifier.fillMaxWidth().clickable{expanded=!expanded}.padding(16.dp),
-                    verticalAlignment=Alignment.CenterVertically){
-                    Text(str(R.string.contents,o.items.sumOf{it.quantity}),Modifier.weight(1f),style=DeliveryType.node)
-                    Icon(if(expanded)Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,null)
-                }
-                if(expanded)o.items.forEach{
-                    Text("${it.quantity} × ${it.name}",Modifier.padding(horizontal=16.dp).padding(bottom=12.dp),style=DeliveryType.body)
-                }
+        Column(Modifier.fillMaxWidth()){
+            HorizontalDivider()
+            Row(Modifier.fillMaxWidth().clickable{expanded=!expanded}.padding(vertical=16.dp),
+                verticalAlignment=Alignment.CenterVertically){
+                Text(str(R.string.contents,o.items.sumOf{it.quantity}),Modifier.weight(1f),style=DeliveryType.node)
+                Icon(if(expanded)Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,null,
+                    tint=palette.onSurfaceVariant)
             }
+            if(expanded)o.items.forEach{
+                Text("${it.quantity} × ${it.name}",Modifier.padding(bottom=12.dp),style=DeliveryType.body)
+            }
+            HorizontalDivider()
         }
         if(canReturn(o.status))TextButton({give=true},enabled=!ui.busy){
             Text(str(R.string.give),style=DeliveryType.caption,color=palette.onSurfaceVariant)
@@ -112,10 +111,11 @@ fun ColumnScope.Delivery(o:Order,ui:Ui,vm:Dispatch,restaurantPhone:String?){
             }
         }
     }
-    Surface(shadowElevation=6.dp){
+    Column(Modifier.background(palette.surface)){
+        HorizontalDivider()
         Box(Modifier.fillMaxWidth()
         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
-        .padding(horizontal=16.dp,vertical=6.dp)){
+        .padding(horizontal=16.dp,vertical=10.dp)){
             when{
                 o.status=="READY"->ConfirmSlide(str(R.string.collected),!ui.busy){vm.pickup(o)}
                 !picked->DisabledAction(str(R.string.wait_kitchen))
@@ -131,7 +131,6 @@ fun ColumnScope.Delivery(o:Order,ui:Ui,vm:Dispatch,restaurantPhone:String?){
         dismissButton={TextButton({give=false}){Text(str(R.string.back))}})
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Node(o:Order,restaurant:Boolean,restaurantPhone:String?=null){
     val picked=o.status=="PICKED_UP"
@@ -154,7 +153,8 @@ private fun Node(o:Order,restaurant:Boolean,restaurantPhone:String?=null){
         }
     },horizontalArrangement=Arrangement.spacedBy(12.dp)){
         Column(horizontalAlignment=Alignment.CenterHorizontally){
-            Surface(shape=CircleShape,color=if(current)palette.primary else palette.surfaceContainer){
+            Surface(shape=CircleShape,color=if(current)palette.onSurface else palette.surfaceContainer,
+                contentColor=if(current)palette.surface else palette.onSurfaceVariant){
                 Icon(when{done->Icons.Outlined.Check;restaurant->Icons.Outlined.Restaurant;else->Icons.Outlined.Person},
                     null,Modifier.padding(9.dp).size(20.dp))
             }
@@ -163,31 +163,25 @@ private fun Node(o:Order,restaurant:Boolean,restaurantPhone:String?=null){
             val title=if(restaurant)o.restaurantName else str(R.string.recipient)
             if(restaurant)Text(str(R.string.restaurant_node),style=DeliveryType.caption,color=palette.onSurfaceVariant)
             Text(title,style=DeliveryType.node,color=if(current)palette.onSurface else palette.onSurfaceVariant)
-            if(restaurant)Surface(shape=Tile,color=palette.primaryContainer){
-                Text(str(when(o.status){
-                    "READY"->R.string.ready
-                    "PICKED_UP"->R.string.collected
-                    "ACCEPTED"->R.string.accepted
-                    else->R.string.preparing
-                }),Modifier.padding(horizontal=10.dp,vertical=4.dp),style=DeliveryType.caption)
-            }
+            if(restaurant)Text(str(when(o.status){
+                "READY"->R.string.ready
+                "PICKED_UP"->R.string.collected
+                "ACCEPTED"->R.string.accepted
+                else->R.string.preparing
+            }),style=DeliveryType.caption,color=if(o.status=="READY")palette.primary else palette.onSurfaceVariant)
             Text(address,style=DeliveryType.body,color=if(current)palette.onSurface else palette.onSurfaceVariant)
-            if(extra.isNotEmpty())FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp),
-                verticalArrangement=Arrangement.spacedBy(6.dp)){
-                extra.forEach{(label,value)->Surface(shape=Tile,color=palette.surfaceContainer){
-                    Text(str(label)+" "+value,Modifier.padding(horizontal=9.dp,vertical=5.dp),style=DeliveryType.caption)
-                }}
-            }
+            if(extra.isNotEmpty())Text(extra.map{(label,value)->str(label)+" "+value}.joinToString(" · "),
+                style=DeliveryType.body,color=palette.onSurfaceVariant)
             if(!restaurant)o.comment?.takeIf{it.isNotBlank()}?.let{Text(it,style=DeliveryType.body)}
-            Row{
-                if(!phone.isNullOrBlank())IconButton({
+            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                if(!phone.isNullOrBlank())SquareButton({
                     runCatching{context.startActivity(Intent(Intent.ACTION_DIAL,Uri.fromParts("tel",phone,null)))}
                 }){Icon(Icons.Outlined.Call,str(R.string.phone)+" "+phone)}
-                IconButton({
+                SquareButton({
                     val coord="${point.lat},${point.lng}"
                     runCatching{context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("geo:$coord?q=$coord")))}
                 }){Icon(Icons.Outlined.NearMe,str(R.string.navigate))}
-                IconButton({
+                SquareButton({
                     val text=(listOf(address)+extra.map{(id,v)->context.getString(id)+" "+v}).joinToString(", ")
                     clipboard.setText(androidx.compose.ui.text.AnnotatedString(text))
                 }){Icon(Icons.Outlined.ContentCopy,str(R.string.copy_address))}
@@ -197,9 +191,13 @@ private fun Node(o:Order,restaurant:Boolean,restaurantPhone:String?=null){
 }
 
 @Composable
+private fun SquareButton(click:()->Unit,icon:@Composable ()->Unit)=FilledTonalIconButton(click,shape=Tile,
+    colors=IconButtonDefaults.filledTonalIconButtonColors(palette.surfaceContainer,palette.onSurface),content=icon)
+
+@Composable
 private fun DisabledAction(label:String){
     Surface(shape=Tile,color=palette.surfaceContainer,modifier=Modifier.fillMaxWidth().semantics{disabled()}){
-        Text(label,Modifier.padding(18.dp),style=DeliveryType.node,color=palette.onSurfaceVariant)
+        Text(label,Modifier.padding(16.dp),style=DeliveryType.body,color=palette.onSurfaceVariant)
     }
 }
 
@@ -208,7 +206,7 @@ internal fun confirmed(progress:Float,enabled:Boolean)=enabled && progress>=.9f
 @Composable
 internal fun ConfirmSlide(label:String,enabled:Boolean,confirm:()->Unit){
     if(!enabled){
-        Surface(shape=Tile,color=palette.primaryContainer){
+        Surface(shape=Tile,color=palette.surfaceContainer){
             Row(Modifier.fillMaxWidth().heightIn(min=60.dp).padding(horizontal=16.dp),
                 horizontalArrangement=Arrangement.spacedBy(12.dp,Alignment.CenterHorizontally),
                 verticalAlignment=Alignment.CenterVertically){
@@ -228,15 +226,15 @@ internal fun ConfirmSlide(label:String,enabled:Boolean,confirm:()->Unit){
             submit()
         }
     }
-    BoxWithConstraints(Modifier.fillMaxWidth().clip(Tile).background(palette.primaryContainer)
+    BoxWithConstraints(Modifier.fillMaxWidth().clip(Tile).background(palette.primary)
         .semantics(mergeDescendants=true){
             if(!enabled)disabled()
             else customActions=listOf(CustomAccessibilityAction(label){finish();true})
         }){
         val distance=with(LocalDensity.current){(maxWidth-60.dp).toPx().coerceAtLeast(1f)}
-        Text(label+" →",Modifier.align(Alignment.Center).padding(start=60.dp,end=12.dp,top=16.dp,bottom=16.dp)
-            .graphicsLayer{alpha=1-fraction},style=DeliveryType.node,color=palette.onPrimaryContainer)
-        Surface(shape=CircleShape,color=palette.primary,modifier=Modifier.align(Alignment.CenterStart)
+        Text(label,Modifier.align(Alignment.Center).padding(start=60.dp,end=12.dp,top=16.dp,bottom=16.dp)
+            .graphicsLayer{alpha=1-fraction},style=DeliveryType.node,color=palette.onPrimary)
+        Surface(shape=RoundedCornerShape(9.dp),color=palette.onPrimary,contentColor=palette.primary,modifier=Modifier.align(Alignment.CenterStart)
             .offset{IntOffset((distance*fraction).roundToInt(),0)}.padding(4.dp).size(52.dp)
             .draggable(rememberDraggableState{fraction=(fraction+it/distance).coerceIn(0f,1f)},
                 Orientation.Horizontal,enabled=enabled,onDragStopped={
