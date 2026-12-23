@@ -377,7 +377,17 @@ class CustomerModel @Inject constructor(private val store: CustomerStore) : View
             else listOf(courier, pickup, drop)
         if (ui.live?.id != id || ui.live?.tracking != t)
             ui = ui.copy(live = Live(id, t, ui.live?.takeIf { it.id == id }?.roads.orEmpty()))
-        val roads = points.zipWithNext { a, b -> api.route(a.lat, a.lng, b.lat, b.lng) }
+        // Keep position polling independent of slow or unavailable routing.
+        val roads = try {
+            withTimeoutOrNull(3000) {
+                points.zipWithNext { a, b -> api.route(a.lat, a.lng, b.lat, b.lng) }
+            }.orEmpty()
+        } catch (e: java.io.IOException) {
+            emptyList()
+        } catch (e: HttpException) {
+            if (e.code() < 500) throw e
+            emptyList()
+        }
         ui = ui.copy(live = Live(id, t, roads))
     }
 

@@ -131,4 +131,5 @@
     <string name="me">Вы</string>
     <string name="unread">Новое сообщение</string>
     <plurals name="dish_count"><item quantity="one">%1$d блюдо</item><item quantity="few">%1$d блюда</item><item quantity="many">%1$d блюд</item><item quantity="other">%1$d блюда</item></plurals>
+    <string name="no_location_fix">Нет свежей геопозиции. Проверьте геолокацию или выберите точку на карте.</string>
 </resources>

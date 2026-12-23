@@ -131,4 +131,5 @@
     <string name="me">Сіз</string>
     <string name="unread">Жаңа хабарлама</string>
     <plurals name="dish_count"><item quantity="one">%1$d тағам</item><item quantity="other">%1$d тағам</item></plurals>
+    <string name="no_location_fix">Орналасқан жер анықталмады. Геолокацияны тексеріңіз немесе картадан нүкте таңдаңыз.</string>
 </resources>

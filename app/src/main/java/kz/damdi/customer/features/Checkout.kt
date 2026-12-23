@@ -28,8 +28,6 @@ import androidx.compose.ui.platform.*
 import androidx.compose.ui.res.stringResource as str
 import androidx.compose.ui.text.input.*
 import androidx.compose.ui.unit.*
-import androidx.core.content.ContextCompat
-import androidx.core.location.LocationManagerCompat
 import java.time.*
 import kotlinx.coroutines.*
 import kz.damdi.customer.core.*
@@ -116,9 +114,14 @@ fun Checkout(ui: Ui, vm: CustomerModel) {
     var lng by rememberSaveable { mutableDoubleStateOf(last?.dropoffLng ?: 71.43) }
     var touched by rememberSaveable { mutableStateOf(a != null) }
     var denied by remember { mutableStateOf(false) }
+    var locating by remember { mutableStateOf(false) }
+    var noFix by remember { mutableStateOf(false) }
     val point = Point(lat, lng)
     val select: (Point) -> Unit = { p ->
         if (!ui.busy) {
+            locating = false
+            denied = false
+            noFix = false
             lat = p.lat
             lng = p.lng
             vm.resetQuote()
@@ -128,25 +131,17 @@ fun Checkout(ui: Ui, vm: CustomerModel) {
     val permission =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
             result ->
-            if (result.values.none { it }) denied = true
-            else
-                runCatching {
-                        val manager = context.getSystemService(LocationManager::class.java)
-                        val provider =
-                            if (manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER))
-                                LocationManager.NETWORK_PROVIDER
-                            else LocationManager.GPS_PROVIDER
-                        LocationManagerCompat.getCurrentLocation(
-                            manager,
-                            provider,
-                            null as android.os.CancellationSignal?,
-                            ContextCompat.getMainExecutor(context),
-                        ) { l ->
-                            if (l == null) denied = true else select(Point(l.latitude, l.longitude))
-                        }
-                    }
-                    .onFailure { denied = true }
+            denied = result.values.none { it }
+            locating = !denied
         }
+    val currentSelect by rememberUpdatedState(select)
+    LaunchedEffect(locating) {
+        if (!locating) return@LaunchedEffect
+        val manager = context.getSystemService(LocationManager::class.java)
+        val fix = locate(manager) ?: locate(manager)
+        if (fix != null) currentSelect(fix) else noFix = true
+        locating = false
+    }
     LaunchedEffect(point) {
         delay(Motion.quick.toLong())
         vm.reverse(point)
@@ -188,7 +183,11 @@ fun Checkout(ui: Ui, vm: CustomerModel) {
         DeliveryMap(r.point, point, select = select)
         ui.label?.let { Hint(it) }
         if (denied) Hint(str(R.string.denied))
-        Action(R.string.location, quiet = true) {
+        if (noFix) Hint(str(R.string.no_location_fix))
+        if (locating) LinearProgressIndicator(Modifier.fillMaxWidth())
+        Action(R.string.location, enabled = !locating && !ui.busy, quiet = true) {
+            noFix = false
+            denied = false
             permission.launch(
                 arrayOf(
                     android.Manifest.permission.ACCESS_COARSE_LOCATION,

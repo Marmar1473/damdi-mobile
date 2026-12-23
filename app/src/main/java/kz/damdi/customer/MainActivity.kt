@@ -271,7 +271,7 @@ fun Tabs(ui: Ui, vm: CustomerModel) {
                                     )
                                         break
                                     wait =
-                                        if (!ok) (wait * 2).coerceAtMost(60000)
+                                        if (!ok) (wait * 2).coerceAtMost(if (screen == Screen.Detail) 12000L else 60000L)
                                         else
                                             when (screen) {
                                                 Screen.Home -> 60000

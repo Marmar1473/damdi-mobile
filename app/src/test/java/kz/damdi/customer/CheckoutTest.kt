@@ -15,6 +15,11 @@ import retrofit2.converter.kotlinx.serialization.asConverterFactory
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class CheckoutTest {
+    @org.junit.Test fun rejectOldOrImpreciseLocations() {
+        check(acceptableFix(1000, 15f))
+        check(!acceptableFix(16000, 5f))
+        check(!acceptableFix(500, 500f))
+    }
     @Test
     fun retrofitAcceptsAllRequestTypes() {
         Retrofit.Builder()

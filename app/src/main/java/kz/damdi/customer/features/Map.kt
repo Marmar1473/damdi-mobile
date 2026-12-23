@@ -133,7 +133,8 @@ fun DeliveryMap(pickup: Point, drop: Point, live: Live? = null, select: ((Point)
             }
         onDispose { anim?.cancel() }
     }
-    LaunchedEffect(m, drop, pickup, courier != null) {
+    LaunchedEffect(m, drop, pickup, courier) {
+        if (select != null) exploring = false
         if (exploring) return@LaunchedEffect
         val points = listOfNotNull(pickup, drop, courier).distinct()
         val update =

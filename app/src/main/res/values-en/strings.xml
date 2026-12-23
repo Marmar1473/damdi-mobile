@@ -131,4 +131,5 @@
     <string name="me">You</string>
     <string name="unread">New message</string>
     <plurals name="dish_count"><item quantity="one">%1$d dish</item><item quantity="other">%1$d dishes</item></plurals>
+    <string name="no_location_fix">No recent location. Check location services or choose a point on the map.</string>
 </resources>
