@@ -13,6 +13,7 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.selection.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -27,11 +28,16 @@ import androidx.compose.ui.draw.*
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.res.stringResource as str
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.*
 import androidx.compose.ui.unit.*
@@ -54,64 +60,122 @@ object Motion {
     val pop = spring<Float>(.72f, 430f)
 }
 
-private val Spark = Color(0xFFEE8546)
-val Tile = RoundedCornerShape(24.dp)
+val Tile = RoundedCornerShape(12.dp)
 private val Ink = Color(0xFF14201D)
 private val day =
     lightColorScheme(
-        primary = Color(0xff0c8370),
+        primary = Color(0xff0b7261),
         onPrimary = Color.White,
-        primaryContainer = Color(0xffddefea),
-        onPrimaryContainer = Color(0xff0a6e5e),
+        primaryContainer = Color(0xffe3f0ed),
+        onPrimaryContainer = Color(0xff095e50),
         secondary = Ink,
         onSecondary = Color.White,
-        secondaryContainer = Color(0xffddefea),
-        onSecondaryContainer = Color(0xff095f52),
-        tertiary = Spark,
-        surfaceContainerHigh = Color(0xffebece6),
-        background = Color(0xfff4f3ee),
+        secondaryContainer = Color(0xfff3f4f2),
+        onSecondaryContainer = Ink,
+        tertiary = Color(0xff0b7261),
+        onTertiary = Color.White,
+        background = Color.White,
         surface = Color.White,
-        surfaceContainer = Color(0xfffaf9f6),
-        surfaceVariant = Color(0xfffaf9f6),
+        surfaceContainerLowest = Color.White,
+        surfaceContainerLow = Color.White,
+        surfaceContainer = Color(0xfff3f4f2),
+        surfaceContainerHigh = Color.White,
+        surfaceContainerHighest = Color(0xffe6e8e5),
+        surfaceVariant = Color(0xfff3f4f2),
         onBackground = Ink,
         onSurface = Ink,
-        onSurfaceVariant = Color(0xff5e6a66),
-        outlineVariant = Color(0xffe6e4dc),
-        outline = Color(0xff5e6a66),
-        error = Color(0xffc2412d),
+        onSurfaceVariant = Color(0xff5f6966),
+        outlineVariant = Color(0xffe6e8e5),
+        outline = Color(0xff7e8986),
+        error = Color(0xffb3321c),
         errorContainer = Color(0xfffbeae6),
-        onErrorContainer = Color(0xff912f20),
+        onErrorContainer = Color(0xff962813),
     )
 private val night =
     darkColorScheme(
-        primary = Color(0xff76d7c1),
-        onPrimary = Ink,
-        primaryContainer = Color(0xff18433a),
-        onPrimaryContainer = Color(0xff99e5d2),
-        secondary = Color(0xffedf4ee),
+        primary = Color(0xff57ddbc),
+        onPrimary = Color(0xff09201c),
+        primaryContainer = Color(0xff153e37),
+        onPrimaryContainer = Color(0xff89efd4),
+        secondary = Color(0xffeff7f4),
         onSecondary = Ink,
-        secondaryContainer = Color(0xff214a41),
-        onSecondaryContainer = Color(0xffaff1df),
-        tertiary = Spark,
-        surfaceContainerHigh = Color(0xff2a3834),
-        background = Color(0xff101614),
-        surface = Color(0xff19221f),
-        surfaceContainer = Color(0xff202c28),
-        surfaceVariant = Color(0xff202c28),
-        onBackground = Color(0xfff4f3ee),
-        onSurface = Color(0xfff4f3ee),
-        onSurfaceVariant = Color(0xffb6c4bd),
-        outlineVariant = Color(0xff34433e),
-        error = Color(0xffffab98),
-        errorContainer = Color(0xff55221c),
-        onErrorContainer = Color(0xffffded6),
+        secondaryContainer = Color(0xff1c2b2c),
+        onSecondaryContainer = Color(0xffeff7f4),
+        tertiary = Color(0xff57ddbc),
+        onTertiary = Color(0xff09201c),
+        background = Color(0xff0d1516),
+        surface = Color(0xff0d1516),
+        surfaceContainerLowest = Color(0xff0d1516),
+        surfaceContainerLow = Color(0xff162122),
+        surfaceContainer = Color(0xff1c2b2c),
+        surfaceContainerHigh = Color(0xff162122),
+        surfaceContainerHighest = Color(0xff26353a),
+        surfaceVariant = Color(0xff1c2b2c),
+        onBackground = Color(0xffeff7f4),
+        onSurface = Color(0xffeff7f4),
+        onSurfaceVariant = Color(0xffafc2bf),
+        outlineVariant = Color(0xff26353a),
+        outline = Color(0xff7d918f),
+        error = Color(0xffff927f),
+        errorContainer = Color(0xff462724),
+        onErrorContainer = Color(0xffffb3a5),
     )
+
+private val Onest =
+    FontFamily(
+        Font(R.font.onest_regular, FontWeight.Normal),
+        Font(R.font.onest_medium, FontWeight.Medium),
+        Font(R.font.onest_semibold, FontWeight.SemiBold),
+    )
+
+private fun type(size: Int, line: Int, weight: FontWeight = FontWeight.Normal) =
+    TextStyle(fontFamily = Onest, fontWeight = weight, fontSize = size.sp, lineHeight = line.sp)
+
+private val typography =
+    Typography(
+        displayLarge = type(40, 44, FontWeight.SemiBold),
+        displayMedium = type(36, 40, FontWeight.SemiBold),
+        displaySmall = type(32, 36, FontWeight.SemiBold),
+        headlineLarge = type(32, 36, FontWeight.SemiBold),
+        headlineMedium = type(28, 32, FontWeight.SemiBold),
+        headlineSmall = type(26, 32, FontWeight.SemiBold),
+        titleLarge = type(20, 26, FontWeight.SemiBold),
+        titleMedium = type(17, 22, FontWeight.SemiBold),
+        titleSmall = type(15, 20, FontWeight.Medium),
+        bodyLarge = type(16, 22),
+        bodyMedium = type(15, 20),
+        bodySmall = type(14, 18),
+        labelLarge = type(16, 20, FontWeight.Medium),
+        labelMedium = type(14, 18),
+        labelSmall = type(12, 16),
+    )
+
+private val shapes =
+    Shapes(
+        extraSmall = Tile,
+        small = Tile,
+        medium = Tile,
+        large = RoundedCornerShape(16.dp),
+        extraLarge = RoundedCornerShape(16.dp),
+    )
+
+/** Border of inputs. Row separators use the lighter outlineVariant. */
+val line
+    @Composable get() = if (isLight()) Color(0xffd9ddd9) else Color(0xff394b4b)
+
+@Composable private fun isLight() = palette.surface.luminance() > .5f
+
 val palette
     @Composable get() = MaterialTheme.colorScheme
 
 @Composable
 fun Theme(dark: Boolean, content: @Composable () -> Unit) =
-    MaterialTheme(colorScheme = if (dark) night else day, content = content)
+    MaterialTheme(
+        colorScheme = if (dark) night else day,
+        typography = typography,
+        shapes = shapes,
+        content = content,
+    )
 
 private val currencyFormat = ThreadLocal<Pair<Locale, NumberFormat>>()
 
@@ -143,7 +207,7 @@ fun localTime(iso: String) =
 
 @Composable
 fun Title(t: String) =
-    Text(t, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+    Text(t, style = MaterialTheme.typography.headlineSmall)
 
 @Composable
 fun Strong(t: String, modifier: Modifier = Modifier) =
@@ -151,7 +215,6 @@ fun Strong(t: String, modifier: Modifier = Modifier) =
         t,
         modifier,
         style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.SemiBold,
     )
 
 @Composable
@@ -178,7 +241,7 @@ fun RowLine(content: @Composable RowScope.() -> Unit) =
 @Composable
 fun Modifier.press(source: MutableInteractionSource): Modifier {
     val down by source.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (down) .965f else 1f, Motion.press, label = "press")
+    val scale by animateFloatAsState(if (down) .985f else 1f, Motion.press, label = "press")
     return graphicsLayer {
         scaleX = scale
         scaleY = scale
@@ -192,13 +255,13 @@ fun Action(id: Int, enabled: Boolean = true, quiet: Boolean = false, onClick: ()
         onClick,
         Modifier.fillMaxWidth().heightIn(min = 52.dp).press(source),
         enabled = enabled,
+        shape = Tile,
         interactionSource = source,
         colors =
-            if (quiet)
-                ButtonDefaults.buttonColors(palette.primaryContainer, palette.onPrimaryContainer)
+            if (quiet) ButtonDefaults.buttonColors(palette.surfaceContainer, palette.onSurface)
             else ButtonDefaults.buttonColors(),
     ) {
-        Text(str(id), fontWeight = FontWeight.SemiBold)
+        Text(str(id), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
 
@@ -207,7 +270,7 @@ fun Pill(label: String, selected: Boolean = false, click: () -> Unit) {
     val source = remember { MutableInteractionSource() }
     val fill by
         animateColorAsState(
-            if (selected) palette.secondaryContainer else palette.surface,
+            if (selected) palette.onSurface else palette.surfaceContainer,
             tween(Motion.quick),
             label = "pill",
         )
@@ -216,48 +279,67 @@ fun Pill(label: String, selected: Boolean = false, click: () -> Unit) {
         click,
         { Text(label) },
         Modifier.heightIn(min = 48.dp).press(source),
-        shape = CircleShape,
-        border = BorderStroke(1.dp, if (selected) palette.primary else palette.outlineVariant),
+        shape = Tile,
+        border = null,
         colors =
             FilterChipDefaults.filterChipColors(
                 containerColor = fill,
                 selectedContainerColor = fill,
-                selectedLabelColor = palette.onSecondaryContainer,
-                selectedLeadingIconColor = palette.onSecondaryContainer,
+                selectedLabelColor = palette.surface,
+                selectedLeadingIconColor = palette.surface,
             ),
         interactionSource = source,
     )
 }
 
+/** A flat row of a list, closed by a hairline. [inset] keeps text on the page margin. */
 @Composable
 fun Panel(
     modifier: Modifier = Modifier,
     click: (() -> Unit)? = null,
+    inset: Dp = 0.dp,
+    rule: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val source = remember { MutableInteractionSource() }
-    Column(
-        modifier
-            .fillMaxWidth()
-            .press(source)
-            .clip(Tile)
-            .border(1.dp, palette.outlineVariant, Tile)
-            .background(palette.surface)
-            .then(
-                if (click == null) Modifier
-                else
-                    Modifier.clickable(
-                        source,
-                        LocalIndication.current,
-                        role = androidx.compose.ui.semantics.Role.Button,
-                        onClick = click,
-                    )
-            )
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        content = content,
-    )
+    Column(modifier.fillMaxWidth()) {
+        Column(
+            Modifier.fillMaxWidth()
+                .then(
+                    if (click == null) Modifier
+                    else Modifier.clickable(role = Role.Button, onClick = click)
+                )
+                .padding(horizontal = inset, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            content = content,
+        )
+        if (rule) HorizontalDivider(Modifier.padding(horizontal = inset))
+    }
 }
+
+/** One line of the account menu. */
+@Composable
+fun MenuRow(id: Int, note: Int? = null, open: () -> Unit) =
+    Column {
+        Row(
+            Modifier.fillMaxWidth()
+                .clickable(role = Role.Button, onClick = open)
+                .heightIn(min = 56.dp)
+                .padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(str(id))
+                note?.let { Hint(str(it)) }
+            }
+            Icon(
+                Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                null,
+                tint = palette.onSurfaceVariant,
+            )
+        }
+        HorizontalDivider()
+    }
 
 @Composable
 fun Confirm(id: Int, close: () -> Unit, yes: () -> Unit) =
@@ -312,7 +394,8 @@ fun Field(
         Modifier.fillMaxWidth().autofillBounds(node, service, hint != null),
         singleLine = true,
         label = { Text(str(id)) },
-        shape = RoundedCornerShape(16.dp),
+        shape = Tile,
+        colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = line),
         keyboardOptions =
             KeyboardOptions(
                 keyboardType = type,
@@ -364,7 +447,7 @@ fun Picture(id: String, url: String?, letter: String, modifier: Modifier = Modif
         }
     Box(
         modifier
-            .clip(RoundedCornerShape(18.dp))
+            .clip(Tile)
             .background(if (letter.isBlank()) palette.surfaceVariant else palette.primaryContainer),
         contentAlignment = Alignment.Center,
     ) {
@@ -408,7 +491,11 @@ fun Loading(show: Boolean, content: @Composable () -> Unit) {
 
 @Composable
 fun Section(text: String) =
-    Text(text, style = MaterialTheme.typography.titleSmall, color = palette.onSurfaceVariant)
+    Text(text, style = MaterialTheme.typography.titleLarge)
+
+@Composable
+fun Caption(text: String) =
+    Text(text, style = MaterialTheme.typography.labelMedium, color = palette.onSurfaceVariant)
 
 @Composable
 fun flatFieldColors(fill: Color) =
@@ -421,33 +508,37 @@ fun flatFieldColors(fill: Color) =
 
 @Composable
 fun Choices(labels: List<String>, active: Int, choose: (Int) -> Unit) {
-    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+    val on = if (isLight()) Color.White else Color(0xff394b4b)
+    Row(
+        Modifier.fillMaxWidth()
+            .height(IntrinsicSize.Min)
+            .background(palette.surfaceContainer, Tile)
+            .padding(3.dp)
+            .selectableGroup()
+    ) {
         labels.forEachIndexed { i, label ->
-            val source = remember { MutableInteractionSource() }
             val fill by
                 animateColorAsState(
-                    if (active == i) palette.secondaryContainer else palette.surface,
+                    if (active == i) on else on.copy(alpha = 0f),
                     tween(Motion.quick),
-                    label = "pill",
+                    label = "segment",
                 )
-            SegmentedButton(
-                active == i,
-                { choose(i) },
-                SegmentedButtonDefaults.itemShape(i, labels.size),
-                modifier = Modifier.press(source),
-                interactionSource = source,
-                icon = {},
-                colors =
-                    SegmentedButtonDefaults.colors(
-                        activeContainerColor = fill,
-                        inactiveContainerColor = fill,
-                        activeContentColor = palette.onSecondaryContainer,
-                        inactiveContentColor = palette.onSurfaceVariant,
-                        activeBorderColor = palette.primary,
-                        inactiveBorderColor = palette.outlineVariant,
-                    ),
+            Box(
+                Modifier.weight(1f)
+                    .fillMaxHeight()
+                    .heightIn(min = 44.dp)
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(fill)
+                    .selectable(active == i, role = Role.RadioButton) { choose(i) }
+                    .padding(horizontal = 6.dp, vertical = 8.dp),
+                contentAlignment = Alignment.Center,
             ) {
-                Text(label, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                Text(
+                    label,
+                    color = if (active == i) palette.onSurface else palette.onSurfaceVariant,
+                    style = MaterialTheme.typography.titleSmall,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                )
             }
         }
     }
@@ -471,8 +562,8 @@ fun Suggestion(label: String, active: Boolean = false, enabled: Boolean = true, 
         colors =
             AssistChipDefaults.assistChipColors(
                 containerColor = fill,
-                labelColor = if (active) palette.onSecondaryContainer else palette.onSurface,
+                labelColor = palette.onSurface,
             ),
-        border = BorderStroke(1.dp, if (active) palette.primary else palette.outlineVariant),
+        border = BorderStroke(1.dp, if (active) palette.onSurface else palette.outlineVariant),
     )
 }

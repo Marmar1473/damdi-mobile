@@ -168,40 +168,20 @@ fun Profile(ui: Ui, vm: CustomerModel, open: (Page) -> Unit) {
     var exit by remember { mutableStateOf(false) }
     val activity = LocalContext.current as? AppCompatActivity
     Stack {
-        Title(u.fullName)
-        Hint(u.email)
-        u.phone?.let { Hint(it) }
-        Panel {
-            listOf(
-                    Screen.Edit to R.string.account,
-                    Screen.Password to R.string.change,
-                    Screen.Support to R.string.support,
-                )
-                .forEach { (screen, label) ->
-                    ListItem(
-                        { Text(str(label)) },
-                        leadingContent = {
-                            Icon(
-                                when (screen) {
-                                    Screen.Edit -> Icons.Outlined.Person
-                                    Screen.Password -> Icons.Outlined.Lock
-                                    else -> Icons.Outlined.SupportAgent
-                                },
-                                null,
-                            )
-                        },
-                        modifier = Modifier.clickable { open(Page(screen)) },
-                        supportingContent =
-                            if (screen == Screen.Support && ui.unread) {
-                                { Hint(str(R.string.unread)) }
-                            } else null,
-                        trailingContent = {
-                            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null)
-                        },
-                    )
-                }
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Title(u.fullName)
+            Hint(u.email)
+            u.phone?.let { Hint(it) }
         }
-        Section(str(R.string.language))
+        Column {
+            HorizontalDivider()
+            MenuRow(R.string.account) { open(Page(Screen.Edit)) }
+            MenuRow(R.string.change) { open(Page(Screen.Password)) }
+            MenuRow(R.string.support, if (ui.unread) R.string.unread else null) {
+                open(Page(Screen.Support))
+            }
+        }
+        Caption(str(R.string.language))
         val languages = listOf("ru", "en", "kk").map(Locale::forLanguageTag)
         val current = LocalConfiguration.current.locales[0].language
         Choices(
@@ -212,19 +192,15 @@ fun Profile(ui: Ui, vm: CustomerModel, open: (Page) -> Unit) {
             activity?.getPreferences(0)?.edit()?.putString("locale", code)?.apply()
             AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(code))
         }
-        Section(str(R.string.theme))
+        Caption(str(R.string.theme))
         Choices(
             listOf(str(R.string.system), str(R.string.light), str(R.string.dark)),
             ui.data.theme,
             vm::theme,
         )
-        Section(str(R.string.about))
+        Caption(str(R.string.about))
         Hint("Dämdi · " + BuildConfig.VERSION_NAME)
-        OutlinedButton(
-            { exit = true },
-            Modifier.fillMaxWidth().heightIn(min = 52.dp),
-            border = BorderStroke(1.dp, palette.outlineVariant),
-        ) {
+        TextButton({ exit = true }, Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = Tile) {
             Text(str(R.string.logout), color = palette.error)
         }
         if (exit) Confirm(R.string.leave, { exit = false }) { vm.logout() }
@@ -239,7 +215,7 @@ fun Support(ui: Ui, vm: CustomerModel) {
     Column(Modifier.fillMaxSize()) {
         if (!bot)
             Box(Modifier.padding(horizontal = 16.dp)) {
-                Section(str(if (ui.chat.status == "HUMAN") R.string.human else R.string.waiting))
+                Hint(str(if (ui.chat.status == "HUMAN") R.string.human else R.string.waiting))
             }
         LazyColumn(
             Modifier.weight(1f),
@@ -306,9 +282,9 @@ fun Support(ui: Ui, vm: CustomerModel) {
                 { if (it.length <= 1000) text = it },
                 Modifier.weight(1f),
                 placeholder = { Text(str(R.string.message)) },
-                shape = RoundedCornerShape(28.dp),
+                shape = Tile,
                 maxLines = 4,
-                colors = flatFieldColors(palette.surfaceContainerHigh),
+                colors = flatFieldColors(palette.surfaceContainer),
                 isError = ui.fields["text"] != null,
                 supportingText = ui.fields["text"]?.let { { Text(it) } },
             )
@@ -321,6 +297,7 @@ fun Support(ui: Ui, vm: CustomerModel) {
                     vm.send(sent.trim()) { if (text == sent) text = "" }
                 },
                 Modifier.size(48.dp).press(source),
+                shape = Tile,
                 enabled = text.isNotBlank() && !ui.busy,
                 interactionSource = source,
             ) {
@@ -339,12 +316,12 @@ private fun Bubble(body: String, stamp: String, mine: Boolean, modifier: Modifie
         Surface(
             Modifier.widthIn(max = 360.dp)
                 .padding(start = if (mine) 40.dp else 0.dp, end = if (mine) 0.dp else 40.dp),
-            color = if (mine) palette.primaryContainer else palette.surfaceContainerHigh,
+            color = if (mine) palette.primaryContainer else palette.surfaceContainer,
             contentColor = if (mine) palette.onPrimaryContainer else palette.onSurface,
-            shape = RoundedCornerShape(20.dp),
+            shape = Tile,
         ) {
             Column(
-                Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text(body, style = MaterialTheme.typography.bodyLarge)

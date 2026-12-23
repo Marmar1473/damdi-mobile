@@ -99,7 +99,7 @@ fun DeliveryMap(pickup: Point, drop: Point, live: Live? = null, select: ((Point)
     val courier = live?.tracking?.courierLocation
     var previous by remember { mutableStateOf<Point?>(null) }
     val ink = palette.onSurface.toArgb()
-    val accent = palette.onSecondaryContainer.toArgb()
+    val accent = palette.primary.toArgb()
     val foreground = palette.surface.toArgb()
     DisposableEffect(m, pickup, drop, live, ink, accent, foreground) {
         m.clear()

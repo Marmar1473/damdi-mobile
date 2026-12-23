@@ -80,8 +80,7 @@ fun Home(ui: Ui, vm: CustomerModel, open: (Page) -> Unit, shared: Shared) {
         LazyColumn(
             Modifier.fillMaxSize(),
             state,
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            contentPadding = PaddingValues(vertical = 16.dp),
         ) {
             item("search", "filters") {
                 Text(
@@ -89,25 +88,26 @@ fun Home(ui: Ui, vm: CustomerModel, open: (Page) -> Unit, shared: Shared) {
                         append("Dämdi")
                         withStyle(SpanStyle(color = palette.tertiary)) { append("·") }
                     },
-                    style = MaterialTheme.typography.headlineLarge,
-                    fontWeight = FontWeight.Black,
+                    Modifier.padding(horizontal = 16.dp),
+                    style = MaterialTheme.typography.headlineMedium,
                 )
                 TextField(
                     q,
                     { selectedCuisine = null; search = it.take(120) },
-                    Modifier.fillMaxWidth().padding(top = 8.dp),
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 12.dp),
                     placeholder = { Text(str(R.string.search)) },
                     leadingIcon = { Icon(Icons.Outlined.Search, null) },
                     singleLine = true,
-                    shape = CircleShape,
+                    shape = Tile,
                     keyboardOptions =
                         androidx.compose.foundation.text.KeyboardOptions(
                             imeAction = ImeAction.Search
                         ),
-                    colors = flatFieldColors(palette.surfaceContainerHigh),
+                    colors = flatFieldColors(palette.surfaceContainer),
                 )
                 Row(
-                    Modifier.horizontalScroll(rememberScrollState()).padding(top = 8.dp),
+                    Modifier.horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     (listOf("") + list.orEmpty().map { it.cuisine }.distinct()).forEach { c ->
@@ -121,7 +121,7 @@ fun Home(ui: Ui, vm: CustomerModel, open: (Page) -> Unit, shared: Shared) {
             }
             if (pending != null)
                 item("rating", "reminder") {
-                    Panel {
+                    Panel(inset = 16.dp) {
                         Strong(pending.restaurantName)
                         RowLine {
                             val source = remember {
@@ -130,6 +130,7 @@ fun Home(ui: Ui, vm: CustomerModel, open: (Page) -> Unit, shared: Shared) {
                             FilledTonalButton(
                                 { open(Page(Screen.Detail, pending.orderId, rate = true)) },
                                 Modifier.press(source),
+                                shape = Tile,
                                 interactionSource = source,
                             ) {
                                 Text(str(R.string.rate))
@@ -143,11 +144,21 @@ fun Home(ui: Ui, vm: CustomerModel, open: (Page) -> Unit, shared: Shared) {
                 }
             if (visible.isEmpty())
                 item("empty", "empty") {
-                    Hint(str(R.string.nothing))
-                    Action(R.string.all) { selectedCuisine = null; search = "" }
+                    Column(
+                        Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Hint(str(R.string.nothing))
+                        Action(R.string.all, quiet = true) { selectedCuisine = null; search = "" }
+                    }
                 }
             items(visible, key = ::restaurantKey, contentType = { "restaurant" }) { r ->
-                Panel(Modifier.animateItem(), { open(Page(Screen.Menu, r.id)) }) {
+                Panel(
+                    Modifier.animateItem(),
+                    { open(Page(Screen.Menu, r.id)) },
+                    inset = 16.dp,
+                    rule = false,
+                ) {
                     Picture(r.id, r.imageUrl, r.name, shared(r.id).fillMaxWidth().height(164.dp))
                     RowLine {
                         Strong(r.name, Modifier.weight(1f))
@@ -162,7 +173,7 @@ fun Home(ui: Ui, vm: CustomerModel, open: (Page) -> Unit, shared: Shared) {
 }
 
 @Composable
-fun Step(ui: Ui, vm: CustomerModel, r: Restaurant, d: Dish) {
+fun Step(ui: Ui, vm: CustomerModel, r: Restaurant, d: Dish, main: Boolean = false) {
     val n = ui.basket.rows.find { it.dish.id == d.id }?.count ?: 0
     var replace by remember { mutableStateOf(false) }
     val feedback = LocalHapticFeedback.current
@@ -181,19 +192,21 @@ fun Step(ui: Ui, vm: CustomerModel, r: Restaurant, d: Dish) {
             Action(
                 if (d.available) R.string.add else R.string.sold,
                 enabled,
-                quiet = true,
+                quiet = !main,
                 onClick = add,
             )
         else
             Row(
-                Modifier.background(palette.primaryContainer, CircleShape),
+                Modifier.fillMaxWidth()
+                    .heightIn(min = 52.dp)
+                    .background(palette.surfaceContainer, Tile),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton({ vm.change(r, d, -1) }, enabled = !ui.busy && ui.data.attempt == null) {
                     Icon(
                         Icons.Outlined.Remove,
                         str(R.string.less),
-                        tint = palette.onPrimaryContainer,
                     )
                 }
                 Strong(n.toString())
@@ -209,7 +222,8 @@ fun DishInfo(d: Dish) {
     val rating = d.rating
     Text(
         if (rating?.average == null) str(R.string.fresh)
-        else str(R.string.stars, rating.average, rating.count)
+        else str(R.string.stars, rating.average, rating.count),
+        style = MaterialTheme.typography.bodyMedium,
     )
     d.nutrition?.let { n ->
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -220,7 +234,7 @@ fun DishInfo(d: Dish) {
                     n.fatG to R.string.fat,
                     n.carbsG to R.string.carbs,
                 )
-                .forEach { (v, id) -> if (v != null) Hint(str(id, v)) }
+                .forEach { (v, id) -> if (v != null) Caption(str(id, v)) }
         }
     }
 }
@@ -246,32 +260,31 @@ fun MenuScreen(
         ModalBottomSheet(
             onDismissRequest = { selected = null },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = palette.surface,
+            containerColor = palette.surfaceContainerHigh,
         ) {
             Stack {
                 Picture(selectedDish.id, selectedDish.imageUrl, "", Modifier.fillMaxWidth().height(240.dp))
                 Title(selectedDish.name)
                 DishInfo(selectedDish)
                 Strong(money(selectedDish.priceMinor))
-                Step(ui, vm, r, selectedDish)
+                Step(ui, vm, r, selectedDish, main = true)
                 Spacer(Modifier.height(12.dp))
             }
         }
     }
     LazyColumn(
-        Modifier.fillMaxSize().blur(if (selectedDish == null) 0.dp else 12.dp),
+        Modifier.fillMaxSize(),
         state,
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(bottom = 16.dp),
     ) {
         item(r.id, "header") {
-            Panel {
+            Panel(inset = 16.dp, rule = false) {
                 Picture(r.id, r.imageUrl, r.name, shared(r.id).fillMaxWidth().height(192.dp))
                 Title(r.name)
                 Availability(r)
                 r.description?.let { Hint(it) }
                 Hint(r.address)
-                r.phone?.let { Strong(it) }
+                r.phone?.let { Text(it) }
                 var expanded by rememberSaveable { mutableStateOf(false) }
                 Suggestion(str(R.string.hours), expanded) { expanded = !expanded }
                 AnimatedVisibility(expanded) {
@@ -279,9 +292,10 @@ fun MenuScreen(
                         if (r.openingHours.isEmpty()) Hint(str(R.string.always))
                         r.openingHours.forEach { h ->
                             RowLine {
-                                Strong(
+                                Text(
                                     DayOfWeek.of(h.day)
-                                        .getDisplayName(TextStyle.SHORT, Locale.getDefault())
+                                        .getDisplayName(TextStyle.SHORT, Locale.getDefault()),
+                                    Modifier.widthIn(min = 40.dp),
                                 )
                                 Hint(h.opens + " – " + h.closes)
                             }
@@ -294,7 +308,7 @@ fun MenuScreen(
         else {
             item("categories", "chips") {
                 Row(
-                    Modifier.horizontalScroll(rememberScrollState()),
+                    Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     m.categories.forEachIndexed { i, c ->
@@ -309,18 +323,27 @@ fun MenuScreen(
                 }
             }
             m.categories.forEach { c ->
-                item(c.id, "category") { Title(c.name) }
+                item(c.id, "category") {
+                    Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp)) {
+                        Section(c.name)
+                    }
+                }
                 items(c.items, key = { it.id }, contentType = { "dish" }) { d ->
-                    Panel(Modifier.animateItem(), { selected = d.id }) {
-                        RowLine {
-                            Picture(d.id, d.imageUrl, "", shared(d.id).size(104.dp))
-                            Column(Modifier.weight(1f)) {
+                    Panel(Modifier.animateItem(), { selected = d.id }, inset = 16.dp) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            Column(
+                                Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
                                 Strong(d.name)
-                                Strong(money(d.priceMinor))
+                                DishInfo(d)
                             }
+                            Picture(d.id, d.imageUrl, "", shared(d.id).size(104.dp))
                         }
-                        DishInfo(d)
-                        Step(ui, vm, r, d)
+                        RowLine {
+                            Strong(money(d.priceMinor), Modifier.weight(1f))
+                            Box(Modifier.widthIn(max = 180.dp)) { Step(ui, vm, r, d) }
+                        }
                     }
                 }
             }

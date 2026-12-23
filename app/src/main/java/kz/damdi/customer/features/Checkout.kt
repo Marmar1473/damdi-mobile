@@ -46,7 +46,6 @@ fun Cart(ui: Ui, vm: CustomerModel, open: (Page) -> Unit, home: () -> Unit) {
     val pending = ui.data.attempt
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item("restaurant", "restaurant") {
             Title(r.name)
@@ -59,11 +58,17 @@ fun Cart(ui: Ui, vm: CustomerModel, open: (Page) -> Unit, home: () -> Unit) {
                     Strong(money(row.dish.priceMinor * row.count))
                 }
                 if (!row.dish.available) Hint(str(R.string.sold))
-                Step(ui, vm, r, row.dish)
+                Box(Modifier.widthIn(max = 180.dp)) { Step(ui, vm, r, row.dish) }
             }
         }
         item("total", "total") {
-            Strong(money(b.total))
+            Spacer(Modifier.height(16.dp))
+            RowLine {
+                Section(str(R.string.total))
+                Spacer(Modifier.weight(1f))
+                Section(money(b.total))
+            }
+            Spacer(Modifier.height(16.dp))
             if (pending != null) {
                 Hint(str(R.string.uncertain))
                 Action(R.string.retry, !ui.busy) { vm.place(pending.purchase) }
@@ -79,17 +84,17 @@ fun Cart(ui: Ui, vm: CustomerModel, open: (Page) -> Unit, home: () -> Unit) {
 @Composable
 fun Totals(food: Long, delivery: Long, total: Long) {
     RowLine {
-        Strong(str(R.string.subtotal), Modifier.weight(1f))
+        Text(str(R.string.subtotal), Modifier.weight(1f))
         Text(money(food))
     }
     RowLine {
-        Strong(str(R.string.fee), Modifier.weight(1f))
+        Text(str(R.string.fee), Modifier.weight(1f))
         Text(money(delivery))
     }
     HorizontalDivider()
     RowLine {
         Strong(str(R.string.total), Modifier.weight(1f))
-        Title(money(total))
+        Strong(money(total))
     }
 }
 
@@ -179,7 +184,7 @@ fun Checkout(ui: Ui, vm: CustomerModel) {
             Action(R.string.retry, !ui.busy) { vm.place(prior) }
             return@Stack
         }
-        Strong(str(R.string.pin))
+        Section(str(R.string.pin))
         DeliveryMap(r.point, point, select = select)
         ui.label?.let { Hint(it) }
         if (denied) Hint(str(R.string.denied))
@@ -214,10 +219,22 @@ fun Checkout(ui: Ui, vm: CustomerModel) {
             building = it
             touched = true
         }
-        Field(R.string.apartment, apartment, 10, error = ui.fields["apartment"]) { apartment = it }
-        Field(R.string.entrance, entrance, 10, error = ui.fields["entrance"]) { entrance = it }
-        Field(R.string.floor_num, floor, 10, error = ui.fields["floor"]) { floor = it }
-        Field(R.string.intercom, intercom, 20, error = ui.fields["intercom"]) { intercom = it }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.weight(1f)) {
+                Field(R.string.apartment, apartment, 10, error = ui.fields["apartment"]) { apartment = it }
+            }
+            Box(Modifier.weight(1f)) {
+                Field(R.string.entrance, entrance, 10, error = ui.fields["entrance"]) { entrance = it }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.weight(1f)) {
+                Field(R.string.floor_num, floor, 10, error = ui.fields["floor"]) { floor = it }
+            }
+            Box(Modifier.weight(1f)) {
+                Field(R.string.intercom, intercom, 20, error = ui.fields["intercom"]) { intercom = it }
+            }
+        }
         Field(
             R.string.phone,
             phone,
@@ -242,7 +259,8 @@ fun Checkout(ui: Ui, vm: CustomerModel) {
                 if (valid) vm.quote(point)
             }
         else
-            Panel {
+            Panel(rule = false) {
+                HorizontalDivider(Modifier.padding(bottom = 10.dp))
                 Strong(r.name)
                 Text(
                     listOf(street, building, apartment, entrance, floor, intercom, phone, comment)

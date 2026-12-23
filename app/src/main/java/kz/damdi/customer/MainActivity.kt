@@ -131,8 +131,8 @@ fun Notice(ui: Ui, vm: CustomerModel) {
     val error = ui.error ?: return
     Surface(
         color = palette.errorContainer,
-        shape = RoundedCornerShape(16.dp),
-        modifier = Modifier.padding(horizontal = 12.dp),
+        shape = Tile,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
         RowLine {
             Text(
@@ -353,8 +353,10 @@ fun Tabs(ui: Ui, vm: CustomerModel) {
                 Button(
                     { open(Page(Screen.Cart)) },
                     Modifier.fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
                         .heightIn(min = 56.dp),
+                    shape = Tile,
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                 ) {
                     Column(Modifier.weight(1f)) {
                         Strong(str(R.string.cart))
@@ -377,8 +379,9 @@ fun Tabs(ui: Ui, vm: CustomerModel) {
                 }
             }
             if (showBar) {
+                HorizontalDivider()
                 NavigationBar(
-                    containerColor = palette.surfaceContainer,
+                    containerColor = palette.surface,
                     tonalElevation = 0.dp,
                     windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom),
                 ) {
@@ -401,12 +404,12 @@ fun Tabs(ui: Ui, vm: CustomerModel) {
                                     null,
                                 )
                             },
-                            label = { Text(str(labels[i])) },
+                            label = { Text(str(labels[i]), style = MaterialTheme.typography.labelSmall) },
                             colors =
                                 NavigationBarItemDefaults.colors(
-                                    indicatorColor = palette.secondaryContainer,
-                                    selectedIconColor = palette.onSecondaryContainer,
-                                    selectedTextColor = palette.onSecondaryContainer,
+                                    indicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                                    selectedIconColor = palette.onSurface,
+                                    selectedTextColor = palette.onSurface,
                                     unselectedIconColor = palette.onSurfaceVariant,
                                     unselectedTextColor = palette.onSurfaceVariant,
                                 ),

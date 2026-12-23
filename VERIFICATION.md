@@ -56,3 +56,8 @@ The release exercise used a Pixel 7 Pro, Android API 37, a local test signing ke
 Debug build and Android test APK assembled. All 8 unit tests passed.
 Pixel 7 Pro, local API, guest. Checked menu descriptions, categories and items while switching RU, KK and EN with the menu open. Rechecked the Japanese cuisine filter across language changes on the final APK.
 No instrumentation run or order placed in this pass.
+
+## 2026-12-24 · Restrained design
+
+Colors, Onest font, shapes and layout of every screen follow the web redesign. No change to networking, checkout logic, storage or strings.
+Not built: the editing environment had no Android SDK. Kotlin parsed cleanly, Compose calls were not type-checked. Run `./gradlew assembleDebug testDebugUnitTest connectedDebugAndroidTest`, then check light and dark themes, Kazakh with a large font, the basket stepper and checkout on a device.

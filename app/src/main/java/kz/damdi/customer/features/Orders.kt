@@ -56,23 +56,31 @@ fun Orders(ui: Ui, open: (Page) -> Unit, home: () -> Unit) {
         LazyColumn(
             Modifier.fillMaxSize(),
             state,
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(vertical = 16.dp),
         ) {
-            item("title", "title") { Title(str(R.string.orders)) }
+            item("title", "title") {
+                Box(Modifier.padding(horizontal = 16.dp)) { Title(str(R.string.orders)) }
+            }
             if (list.isNullOrEmpty())
                 item("empty", "empty") {
-                    Hint(str(R.string.no_orders))
-                    Action(R.string.home, onClick = home)
+                    Column(
+                        Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        Hint(str(R.string.no_orders))
+                        Action(R.string.home, onClick = home)
+                    }
                 }
             listOf(false, true).forEach { done ->
                 val rows = list.orEmpty().filter { it.done == done }
                 if (rows.isNotEmpty())
                     item("header$done", "header") {
-                        Section(str(if (done) R.string.history else R.string.active))
+                        Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp)) {
+                            Section(str(if (done) R.string.history else R.string.active))
+                        }
                     }
                 items(rows, key = { it.id }, contentType = { "order" }) { o ->
-                    Panel(Modifier.animateItem(), { open(Page(Screen.Detail, o.id)) }) {
+                    Panel(Modifier.animateItem(), { open(Page(Screen.Detail, o.id)) }, inset = 16.dp) {
                         Strong(if (o.done) o.restaurantName else ui.data.menus[o.restaurantId]?.restaurant?.name ?: o.restaurantName)
                         Hint(localTime(o.createdAt))
                         RowLine {
@@ -81,7 +89,10 @@ fun Orders(ui: Ui, open: (Page) -> Unit, home: () -> Unit) {
                             Strong(money(o.totalMinor))
                         }
                         if (ui.pending.any { it.orderId == o.id })
-                            TextButton({ open(Page(Screen.Detail, o.id, rate = true)) }) {
+                            TextButton(
+                                { open(Page(Screen.Detail, o.id, rate = true)) },
+                                contentPadding = PaddingValues(vertical = 8.dp),
+                            ) {
                                 Text(str(R.string.rate))
                             }
                     }
@@ -129,7 +140,7 @@ fun Details(
                         prep,
                         if (live.roads.size > 1) live.roads.first().durationSeconds else 0.0,
                     ) + last.durationSeconds
-                Strong(str(R.string.eta, ceil(eta / 60).toInt()))
+                Section(str(R.string.eta, ceil(eta / 60).toInt()))
                 Hint(str(R.string.km, last.distanceMeters / 1000))
                 if (live.roads.any { it.approximate }) Hint(str(R.string.approx))
             }
@@ -147,7 +158,7 @@ fun Details(
             ) {
                 Box(Modifier.fillMaxSize().background(palette.scrim)) {
                     Picture(it.id, it.downloadUrl, "", Modifier.fillMaxSize(), androidx.compose.ui.layout.ContentScale.Fit)
-                    FilledIconButton({ fullscreen = false }, Modifier.align(Alignment.TopEnd).padding(12.dp)) {
+                    FilledIconButton({ fullscreen = false }, Modifier.align(Alignment.TopEnd).padding(12.dp), shape = Tile) {
                         Icon(Icons.Outlined.Close, str(R.string.back))
                     }
                 }
@@ -157,7 +168,7 @@ fun Details(
         Panel(Modifier.animateContentSize()) {
             o.history.forEach { change ->
                 RowLine {
-                    Strong(str(status(change.to)), Modifier.weight(1f))
+                    Text(str(status(change.to)), Modifier.weight(1f))
                     Hint(localTime(change.at))
                 }
                 change.reason?.let { Hint(it) }
@@ -181,7 +192,7 @@ fun Details(
                     }
             }
             o.comment?.let { Hint(it) }
-            Strong(str(if (o.paymentMethod == "CARD") R.string.card else R.string.cash))
+            Text(str(if (o.paymentMethod == "CARD") R.string.card else R.string.cash))
             Hint(str(status(o.paymentStatus)))
             o.items.forEach { line ->
                 RowLine {
@@ -204,7 +215,7 @@ fun Details(
         }
     }
     if (rating && review != null)
-        ModalBottomSheet(onDismissRequest = { rating = false }, containerColor = palette.surface) {
+        ModalBottomSheet(onDismissRequest = { rating = false }, containerColor = palette.surfaceContainerHigh) {
             var votes by remember { mutableStateOf(mapOf<String, Int>()) }
             val haptic = LocalHapticFeedback.current
             Stack {
@@ -243,21 +254,14 @@ fun Details(
 }
 
 @Composable
-private fun OrderState(value: String) {
-    if (value != "CANCELLED" && value != "DELIVERED") {
-        Strong(str(status(value)))
-        return
-    }
-    val cancelled = value == "CANCELLED"
-    Surface(
-        shape = CircleShape,
-        color = if (cancelled) palette.errorContainer else palette.secondaryContainer,
-        contentColor = if (cancelled) palette.onErrorContainer else palette.onSecondaryContainer,
-    ) {
-        Text(
-            str(status(value)),
-            Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-            style = MaterialTheme.typography.labelLarge,
-        )
-    }
-}
+private fun OrderState(value: String) =
+    Text(
+        str(status(value)),
+        color =
+            when (value) {
+                "CANCELLED" -> palette.error
+                "DELIVERED" -> palette.onSurfaceVariant
+                else -> palette.primary
+            },
+        style = MaterialTheme.typography.labelLarge,
+    )
