@@ -61,64 +61,65 @@ object Motion {
 }
 
 val Tile = RoundedCornerShape(12.dp)
-private val Ink = Color(0xFF14201D)
+private val Ink = Color.Black
 private val day =
     lightColorScheme(
-        primary = Color(0xff0b7261),
+        // The accent as text, icons and thin lines. Large fills use [brand].
+        primary = Color(0xff6418ff),
         onPrimary = Color.White,
-        primaryContainer = Color(0xffe3f0ed),
-        onPrimaryContainer = Color(0xff095e50),
+        primaryContainer = Color(0xffe4ff80),
+        onPrimaryContainer = Ink,
         secondary = Ink,
         onSecondary = Color.White,
-        secondaryContainer = Color(0xfff3f4f2),
+        secondaryContainer = Color(0xfff5f5f5),
         onSecondaryContainer = Ink,
-        tertiary = Color(0xff0b7261),
+        tertiary = Color(0xff6418ff),
         onTertiary = Color.White,
         background = Color.White,
         surface = Color.White,
         surfaceContainerLowest = Color.White,
         surfaceContainerLow = Color.White,
-        surfaceContainer = Color(0xfff3f4f2),
+        surfaceContainer = Color(0xfff5f5f5),
         surfaceContainerHigh = Color.White,
-        surfaceContainerHighest = Color(0xffe6e8e5),
-        surfaceVariant = Color(0xfff3f4f2),
+        surfaceContainerHighest = Color(0xffe6e6e6),
+        surfaceVariant = Color(0xfff5f5f5),
         onBackground = Ink,
         onSurface = Ink,
-        onSurfaceVariant = Color(0xff5f6966),
-        outlineVariant = Color(0xffe6e8e5),
-        outline = Color(0xff7e8986),
-        error = Color(0xffb3321c),
-        errorContainer = Color(0xfffbeae6),
-        onErrorContainer = Color(0xff962813),
+        onSurfaceVariant = Color(0xff5c5c5c),
+        outlineVariant = Color(0xffe6e6e6),
+        outline = Color(0xff7a7a7a),
+        error = Color(0xffc4122e),
+        errorContainer = Color(0xffffe8ea),
+        onErrorContainer = Color(0xffa30e25),
     )
 private val night =
     darkColorScheme(
-        primary = Color(0xff57ddbc),
-        onPrimary = Color(0xff09201c),
-        primaryContainer = Color(0xff153e37),
-        onPrimaryContainer = Color(0xff89efd4),
-        secondary = Color(0xffeff7f4),
+        primary = Color(0xffb79bff),
+        onPrimary = Ink,
+        primaryContainer = Color(0xff33147a),
+        onPrimaryContainer = Color.White,
+        secondary = Color.White,
         onSecondary = Ink,
-        secondaryContainer = Color(0xff1c2b2c),
-        onSecondaryContainer = Color(0xffeff7f4),
-        tertiary = Color(0xff57ddbc),
-        onTertiary = Color(0xff09201c),
-        background = Color(0xff0d1516),
-        surface = Color(0xff0d1516),
-        surfaceContainerLowest = Color(0xff0d1516),
-        surfaceContainerLow = Color(0xff162122),
-        surfaceContainer = Color(0xff1c2b2c),
-        surfaceContainerHigh = Color(0xff162122),
-        surfaceContainerHighest = Color(0xff26353a),
-        surfaceVariant = Color(0xff1c2b2c),
-        onBackground = Color(0xffeff7f4),
-        onSurface = Color(0xffeff7f4),
-        onSurfaceVariant = Color(0xffafc2bf),
-        outlineVariant = Color(0xff26353a),
-        outline = Color(0xff7d918f),
-        error = Color(0xffff927f),
-        errorContainer = Color(0xff462724),
-        onErrorContainer = Color(0xffffb3a5),
+        secondaryContainer = Color(0xff1a1a1a),
+        onSecondaryContainer = Color.White,
+        tertiary = Color(0xffb79bff),
+        onTertiary = Ink,
+        background = Color.Black,
+        surface = Color.Black,
+        surfaceContainerLowest = Color.Black,
+        surfaceContainerLow = Color(0xff1a1a1a),
+        surfaceContainer = Color(0xff1a1a1a),
+        surfaceContainerHigh = Color(0xff1a1a1a),
+        surfaceContainerHighest = Color(0xff2a2a2a),
+        surfaceVariant = Color(0xff1a1a1a),
+        onBackground = Color.White,
+        onSurface = Color.White,
+        onSurfaceVariant = Color(0xffababab),
+        outlineVariant = Color(0xff2a2a2a),
+        outline = Color(0xff8a8a8a),
+        error = Color(0xffff7a7a),
+        errorContainer = Color(0xff3d1216),
+        onErrorContainer = Color(0xffffa3a3),
     )
 
 private val Onest =
@@ -161,7 +162,15 @@ private val shapes =
 
 /** Border of inputs. Row separators use the lighter outlineVariant. */
 val line
-    @Composable get() = if (isLight()) Color(0xffd9ddd9) else Color(0xff394b4b)
+    @Composable get() = if (isLight()) Color(0xffd4d4d4) else Color(0xff4a4a4a)
+
+/** Fill of the main action, switches, charts and map pins. White text reads on it in both themes. */
+val brand
+    @Composable get() = if (isLight()) Color(0xff6418ff) else Color(0xff6f2bff)
+val onBrand = Color.White
+
+@Composable
+fun brandSwitch() = SwitchDefaults.colors(checkedThumbColor = onBrand, checkedTrackColor = brand)
 
 @Composable private fun isLight() = palette.surface.luminance() > .5f
 
@@ -259,7 +268,7 @@ fun Action(id: Int, enabled: Boolean = true, quiet: Boolean = false, onClick: ()
         interactionSource = source,
         colors =
             if (quiet) ButtonDefaults.buttonColors(palette.surfaceContainer, palette.onSurface)
-            else ButtonDefaults.buttonColors(),
+            else ButtonDefaults.buttonColors(brand, onBrand),
     ) {
         Text(str(id), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
@@ -442,7 +451,7 @@ fun Picture(id: String, url: String?, letter: String, modifier: Modifier = Modif
     Box(
         modifier
             .clip(Tile)
-            .background(if (letter.isBlank()) palette.surfaceVariant else palette.primaryContainer),
+            .background(palette.surfaceVariant),
         contentAlignment = Alignment.Center,
     ) {
         if (letter.isBlank()) Icon(Icons.Outlined.Restaurant, null, tint = palette.onSurfaceVariant)
@@ -502,7 +511,7 @@ fun flatFieldColors(fill: Color) =
 
 @Composable
 fun Choices(labels: List<String>, active: Int, choose: (Int) -> Unit) {
-    val on = if (isLight()) Color.White else Color(0xff394b4b)
+    val on = if (isLight()) Color.White else Color(0xff3d3d3d)
     Row(
         Modifier.fillMaxWidth()
             .height(IntrinsicSize.Min)

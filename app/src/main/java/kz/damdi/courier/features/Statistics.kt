@@ -128,7 +128,7 @@ private fun DayBars(days: List<StatsDay>, count: Boolean, selected: String, sele
         LazyRow(Modifier.fillMaxWidth(), state = state) {
             itemsIndexed(days, key = { _, d -> d.day }) { index, day ->
                 val active = day.day == selected
-                val accent = palette.primary
+                val accent = brand
                 val shade by androidx.compose.animation.animateColorAsState(
                     if (active) accent else accent.copy(alpha = .3f),
                     tween(Motion.quick), label = "day highlight",

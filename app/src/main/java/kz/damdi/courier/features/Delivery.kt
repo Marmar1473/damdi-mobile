@@ -226,15 +226,15 @@ internal fun ConfirmSlide(label:String,enabled:Boolean,confirm:()->Unit){
             submit()
         }
     }
-    BoxWithConstraints(Modifier.fillMaxWidth().clip(Tile).background(palette.primary)
+    BoxWithConstraints(Modifier.fillMaxWidth().clip(Tile).background(brand)
         .semantics(mergeDescendants=true){
             if(!enabled)disabled()
             else customActions=listOf(CustomAccessibilityAction(label){finish();true})
         }){
         val distance=with(LocalDensity.current){(maxWidth-60.dp).toPx().coerceAtLeast(1f)}
         Text(label,Modifier.align(Alignment.Center).padding(start=60.dp,end=12.dp,top=16.dp,bottom=16.dp)
-            .graphicsLayer{alpha=1-fraction},style=DeliveryType.node,color=palette.onPrimary)
-        Surface(shape=RoundedCornerShape(9.dp),color=palette.onPrimary,contentColor=palette.primary,modifier=Modifier.align(Alignment.CenterStart)
+            .graphicsLayer{alpha=1-fraction},style=DeliveryType.node,color=onBrand)
+        Surface(shape=RoundedCornerShape(9.dp),color=onBrand,contentColor=brand,modifier=Modifier.align(Alignment.CenterStart)
             .offset{IntOffset((distance*fraction).roundToInt(),0)}.padding(4.dp).size(52.dp)
             .draggable(rememberDraggableState{fraction=(fraction+it/distance).coerceIn(0f,1f)},
                 Orientation.Horizontal,enabled=enabled,onDragStopped={

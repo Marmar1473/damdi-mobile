@@ -176,8 +176,8 @@ fun Profile(ui: Ui, vm: Dispatch, open: (Page) -> Unit) {
                 }
             }
         }
-        RowLine { Text(str(R.string.night),Modifier.weight(1f)); Switch(ui.data.night,{vm.settings(ui.data.copy(night=it))}) }
-        RowLine { Text(str(R.string.sound),Modifier.weight(1f)); Switch(ui.data.sound,{vm.settings(ui.data.copy(sound=it))}) }
+        RowLine { Text(str(R.string.night),Modifier.weight(1f)); Switch(ui.data.night,{vm.settings(ui.data.copy(night=it))},colors=brandSwitch()) }
+        RowLine { Text(str(R.string.sound),Modifier.weight(1f)); Switch(ui.data.sound,{vm.settings(ui.data.copy(sound=it))},colors=brandSwitch()) }
         HorizontalDivider()
         MenuRow(R.string.notifications) {
             activity?.startActivity(android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)

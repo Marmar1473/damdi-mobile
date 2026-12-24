@@ -134,7 +134,7 @@ fun Home(ui:Ui,vm:Dispatch,dark:Boolean,granted:Boolean,selected:String?,navigat
                         Strong(str(if(ui.online)R.string.online else R.string.offline_state))
                     }
                     Switch(ui.online,onCheckedChange={toggle()},
-                        enabled=!ui.busy && (!granted || !ui.online || ui.active.isEmpty()))
+                        enabled=!ui.busy && (!granted || !ui.online || ui.active.isEmpty()),colors=brandSwitch())
                 }
                 if (muted && ui.online) {
                     val context = androidx.compose.ui.platform.LocalContext.current
@@ -275,6 +275,8 @@ private fun VectorMap(style:String,o:Order?,f:Fix?,road:Road?,follow:Boolean,cen
         }
     }
     val accent=palette.primary.toArgb()
+    val fill=brand.toArgb()
+    val onFill=onBrand.toArgb()
     val paper=palette.surface.toArgb()
     val ink=palette.onSurface.toArgb()
     val styleObject=m.style?:return
@@ -303,7 +305,7 @@ private fun VectorMap(style:String,o:Order?,f:Fix?,road:Road?,follow:Boolean,cen
         iconImage("damdi-courier-scooter-v1"),iconAllowOverlap(true),iconIgnorePlacement(true),iconRotationAlignment("map")
     )}
     DisposableEffect(m){
-        styleObject.addImage("damdi-courier-scooter-v1",rider(view,accent,paper))
+        styleObject.addImage("damdi-courier-scooter-v1",rider(view,fill,onFill))
         styleObject.addSource(source)
         styleObject.addLayer(symbol)
         onDispose{

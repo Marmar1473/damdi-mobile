@@ -38,7 +38,7 @@ internal enum class Stop { COLLAPSED, EXPANDED }
 internal fun sheetStart(savedId:String, currentId:String?, saved:Stop) =
     if(savedId==currentId)saved else Stop.COLLAPSED
 
-internal val danger=Color(0xffb3321c)
+internal val danger=Color(0xffc4122e)
 internal object DeliveryType {
     val step @Composable get()=MaterialTheme.typography.titleLarge
     val node @Composable get()=MaterialTheme.typography.titleMedium
