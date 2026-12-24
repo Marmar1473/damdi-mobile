@@ -145,7 +145,7 @@ fun Shell(ui:Ui,vm:Dispatch,dark:Boolean){
     val notifications = remember { activity.getSystemService(android.app.NotificationManager::class.java) }
     var muted by remember { mutableStateOf(false) }
     LifecycleResumeEffect(ui.allowed, ui.data.sound, ui.online){
-        val channel = notifications.getNotificationChannel(if (ui.data.sound) "offers" else "quiet")
+        val channel = notifications.getNotificationChannel(if (ui.data.sound) OFFERS else QUIET)
         muted = !notifications.areNotificationsEnabled() || channel?.importance == android.app.NotificationManager.IMPORTANCE_NONE
         granted=activity.checkSelfPermission(gps)==0
         onPauseOrDispose{}

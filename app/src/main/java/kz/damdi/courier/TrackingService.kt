@@ -3,6 +3,8 @@ package kz.damdi.courier
 import android.app.*
 import android.content.Intent
 import android.location.*
+import android.media.AudioAttributes
+import android.net.Uri
 import android.os.*
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -15,6 +17,12 @@ internal fun usableFix(ageMs: Long, accuracy: Float, previousAgeMs: Long?, previ
     if (ageMs > previousAgeMs) return false
     return previousAgeMs >= 12_000L || accuracy <= maxOf(30f, previousAccuracy * 1.5f)
 }
+
+// Android fixes a channel's sound when the channel is created. To change a sound later, use a new id
+// here and delete the old channel in onCreate, otherwise installed apps keep the old sound.
+internal const val OFFERS = "offers_v2"
+internal const val STATUS = "status_v1"
+internal const val QUIET = "quiet"
 
 @AndroidEntryPoint
 class TrackingService:Service(),LocationListener {
@@ -59,17 +67,27 @@ class TrackingService:Service(),LocationListener {
         .setSmallIcon(R.drawable.mark).setContentTitle(title)
         .setContentIntent(PendingIntent.getActivity(this,0,Intent(this,MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE))
+    // By name, not by number: the channel keeps this address, and numbers change between builds.
+    private fun soundUri(id:Int)=Uri.parse("android.resource://$packageName/raw/${resources.getResourceEntryName(id)}")
     private fun recentFix() = latest?.takeIf {
         it.age() in 0L..30_000L
     }
     override fun onCreate(){
         super.onCreate()
         manager.createNotificationChannel(NotificationChannel("gps",getString(R.string.online),2))
-        for(id in listOf("offers","quiet")){
-            manager.createNotificationChannel(NotificationChannel(id,getString(R.string.incoming),4).apply{
+        manager.deleteNotificationChannel("offers") // the channel with the system sound
+        for((id,title,sound) in listOf(
+            Triple(OFFERS,R.string.incoming,R.raw.courier_offer),
+            Triple(STATUS,R.string.active,R.raw.courier_ready),
+            Triple(QUIET,R.string.incoming,null),
+        )){
+            manager.createNotificationChannel(NotificationChannel(id,getString(title),4).apply{
                 enableVibration(true)
                 vibrationPattern=longArrayOf(0,250,120,400)
-                if(id=="quiet")setSound(null,null)
+                setSound(sound?.let(::soundUri),sound?.let{
+                    AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
+                })
             })
         }
         startForeground(10,notice("gps",getString(R.string.tracking)).setOngoing(true).build())
@@ -93,10 +111,12 @@ class TrackingService:Service(),LocationListener {
                     return@collect
                 }
                 if (!manager.areNotificationsEnabled()) return@collect
-                val channel = if (ui.data.sound) "offers" else "quiet"
+                val channel = if (ui.data.sound) OFFERS else QUIET
+                // Short sound: right after "accept" the order is assigned, the ringtone must not start again.
+                val statusChannel = if (ui.data.sound) STATUS else QUIET
                 for (order in ui.active) {
                     val title = deliveryNotice(previous[order.id], order.status) ?: continue
-                    manager.notify(order.id, 12, notice(channel, getString(title))
+                    manager.notify(order.id, 12, notice(statusChannel, getString(title))
                         .setCategory(Notification.CATEGORY_STATUS)
                         .setVisibility(Notification.VISIBILITY_PRIVATE)
                         .setContentText(order.restaurantName)
