@@ -299,6 +299,7 @@ fun Support(ui: Ui, vm: CustomerModel) {
                 Modifier.size(48.dp).press(source),
                 shape = Tile,
                 enabled = text.isNotBlank() && !ui.busy,
+                colors = IconButtonDefaults.filledIconButtonColors(brand, onBrand),
                 interactionSource = source,
             ) {
                 Icon(Icons.AutoMirrored.Outlined.Send, str(R.string.send))

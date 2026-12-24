@@ -158,7 +158,12 @@ fun Details(
             ) {
                 Box(Modifier.fillMaxSize().background(palette.scrim)) {
                     Picture(it.id, it.downloadUrl, "", Modifier.fillMaxSize(), androidx.compose.ui.layout.ContentScale.Fit)
-                    FilledIconButton({ fullscreen = false }, Modifier.align(Alignment.TopEnd).padding(12.dp), shape = Tile) {
+                    FilledIconButton(
+                        { fullscreen = false },
+                        Modifier.align(Alignment.TopEnd).padding(12.dp),
+                        shape = Tile,
+                        colors = IconButtonDefaults.filledIconButtonColors(brand, onBrand),
+                    ) {
                         Icon(Icons.Outlined.Close, str(R.string.back))
                     }
                 }

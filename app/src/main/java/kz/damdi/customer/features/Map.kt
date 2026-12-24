@@ -101,12 +101,14 @@ fun DeliveryMap(pickup: Point, drop: Point, live: Live? = null, select: ((Point)
     val ink = palette.onSurface.toArgb()
     val accent = palette.primary.toArgb()
     val foreground = palette.surface.toArgb()
-    DisposableEffect(m, pickup, drop, live, ink, accent, foreground) {
+    val fill = brand.toArgb()
+    val onFill = onBrand.toArgb()
+    DisposableEffect(m, pickup, drop, live, ink, accent, fill, foreground) {
         m.clear()
-        fun mark(p: Point, c: Int, s: String) =
-            m.addMarker(MarkerOptions().position(p.coord()).icon(icon(view, c, foreground, s)))
+        fun mark(p: Point, c: Int, s: String, on: Int = foreground) =
+            m.addMarker(MarkerOptions().position(p.coord()).icon(icon(view, c, on, s)))
         mark(pickup, ink, "A")
-        mark(drop, accent, "B")
+        mark(drop, fill, "B", onFill)
         live?.roads?.forEach { road ->
             val coords =
                 road.coordinates.mapNotNull { if (it.size >= 2) LatLng(it[1], it[0]) else null }
