@@ -98,6 +98,12 @@ fun Totals(food: Long, delivery: Long, total: Long) {
     }
 }
 
+/** Moving the pin less than this is a correction of the same house, not a new address. */
+private const val SAME_PLACE_KM = 0.03
+
+/** Empties a field that still holds the previous order's value. What the customer changed stays. */
+private fun String.unless(previous: String?) = if (this == previous.orEmpty()) "" else this
+
 @Composable
 fun Checkout(ui: Ui, vm: CustomerModel) {
     val r = ui.basket.restaurant ?: return
@@ -115,23 +121,45 @@ fun Checkout(ui: Ui, vm: CustomerModel) {
     }
     var comment by rememberSaveable { mutableStateOf("") }
     var card by rememberSaveable { mutableStateOf(false) }
-    var lat by rememberSaveable { mutableDoubleStateOf(last?.dropoffLat ?: 51.145) }
-    var lng by rememberSaveable { mutableDoubleStateOf(last?.dropoffLng ?: 71.43) }
+    var lat by rememberSaveable { mutableDoubleStateOf(prior?.dropoffLat ?: last?.dropoffLat ?: 51.145) }
+    var lng by rememberSaveable { mutableDoubleStateOf(prior?.dropoffLng ?: last?.dropoffLng ?: 71.43) }
     var touched by rememberSaveable { mutableStateOf(a != null) }
+    // The form still shows the last order's address with its pin.
+    var prefilled by rememberSaveable { mutableStateOf(prior == null && last != null) }
+    // Typing in street or building, so a slow location does not overwrite newer text.
+    var edits by remember { mutableIntStateOf(0) }
     var denied by remember { mutableStateOf(false) }
     var locating by remember { mutableStateOf(false) }
     var noFix by remember { mutableStateOf(false) }
     val point = Point(lat, lng)
-    val select: (Point) -> Unit = { p ->
+    fun move(p: Point, keepText: Boolean = false) {
         if (!ui.busy) {
             locating = false
             denied = false
             noFix = false
+            val old = last?.takeIf { prefilled }
+            val sameHouse = old != null && distanceKm(old.drop, p) < SAME_PLACE_KM
+            if (!sameHouse && p != point) {
+                if (old != null) {
+                    street = street.unless(old.address?.street)
+                    building = building.unless(old.address?.building)
+                    apartment = apartment.unless(old.address?.apartment)
+                    entrance = entrance.unless(old.address?.entrance)
+                    floor = floor.unless(old.address?.floor)
+                    intercom = intercom.unless(old.address?.intercom)
+                    prefilled = false
+                } else if (!touched) {
+                    street = ""
+                    building = ""
+                }
+                if (!keepText) touched = false
+            }
             lat = p.lat
             lng = p.lng
             vm.resetQuote()
         }
     }
+    val select: (Point) -> Unit = { move(it) }
     val context = LocalContext.current
     val permission =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
@@ -139,12 +167,14 @@ fun Checkout(ui: Ui, vm: CustomerModel) {
             denied = result.values.none { it }
             locating = !denied
         }
-    val currentSelect by rememberUpdatedState(select)
+    val located: (Point, Boolean) -> Unit = { p, keepText -> move(p, keepText) }
+    val currentLocated by rememberUpdatedState(located)
     LaunchedEffect(locating) {
         if (!locating) return@LaunchedEffect
         val manager = context.getSystemService(LocationManager::class.java)
+        val before = edits
         val fix = locate(manager) ?: locate(manager)
-        if (fix != null) currentSelect(fix) else noFix = true
+        if (fix != null) currentLocated(fix, edits != before) else noFix = true
         locating = false
     }
     LaunchedEffect(point) {
@@ -167,6 +197,7 @@ fun Checkout(ui: Ui, vm: CustomerModel) {
                 floor = v.floor.orEmpty()
                 intercom = v.intercom.orEmpty()
                 touched = true
+                prefilled = true
                 select(last.drop)
             }
         }
@@ -208,6 +239,7 @@ fun Checkout(ui: Ui, vm: CustomerModel) {
         ) {
             street = it
             touched = true
+            edits++
         }
         Field(
             R.string.building,
@@ -218,7 +250,12 @@ fun Checkout(ui: Ui, vm: CustomerModel) {
         ) {
             building = it
             touched = true
+            edits++
         }
+        // The courier drives to the pin, so a new street with the old pin would go to the old house.
+        val shown = last?.address?.takeIf { prefilled }
+        if (shown != null && (street.trim() != shown.street || building.trim() != shown.building))
+            Text(str(R.string.pin_behind), color = palette.error)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(Modifier.weight(1f)) {
                 Field(R.string.apartment, apartment, 10, error = ui.fields["apartment"]) { apartment = it }

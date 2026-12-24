@@ -78,6 +78,7 @@
     <string name="intercom">Домофон</string>
     <string name="comment">Комментарий курьеру</string>
     <string name="pin">Отметьте адрес на карте</string>
+    <string name="pin_behind">Метка всё ещё на прошлом адресе. Переместите её на карте на новый.</string>
     <string name="location">Моё местоположение</string>
     <string name="denied">Для автопоиска нужен доступ к геопозиции. Можно выбрать точку вручную.</string>
     <string name="far">Доставка до 15 км. Выберите точку ближе.</string>

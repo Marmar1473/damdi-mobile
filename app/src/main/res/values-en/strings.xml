@@ -78,6 +78,7 @@
     <string name="intercom">Intercom</string>
     <string name="comment">Note for courier</string>
     <string name="pin">Tap the map to set delivery point</string>
+    <string name="pin_behind">The pin is still at your previous address. Move it on the map to the new one.</string>
     <string name="location">Use my location</string>
     <string name="denied">Location access helps find you. You can tap the map instead.</string>
     <string name="far">Delivery within 15 km. Choose a closer point.</string>

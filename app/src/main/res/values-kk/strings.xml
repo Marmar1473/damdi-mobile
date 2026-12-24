@@ -78,6 +78,7 @@
     <string name="intercom">Домофон</string>
     <string name="comment">Курьерге ескерту</string>
     <string name="pin">Картадан мекенжайды белгілеңіз</string>
+    <string name="pin_behind">Белгі әлі алдыңғы мекенжайда тұр. Оны картада жаңа мекенжайға жылжытыңыз.</string>
     <string name="location">Менің орным</string>
     <string name="denied">Картадан орынды қолмен таңдауға болады.</string>
     <string name="far">Жеткізу 15 км дейін.</string>
